@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { isValidValueFall, simulateDownturn, simulateLtvBps, splitPortfolio } from './stressTest'
+import {
+  isValidValueFall,
+  monthlyRepaymentMinorUnits,
+  simulateDownturn,
+  simulateLtvBps,
+  simulateRateShock,
+  splitPortfolio,
+} from './stressTest'
+import mockApplications from '../mocks/applications.json'
 
 const row = (id, status, ltvBps) => ({ id, status, ltvBps })
 
@@ -79,5 +87,72 @@ describe('simulateDownturn (WEB-39)', () => {
     const result = simulateDownturn(active, 0)
     expect(result.movedUpBand).toBe(0)
     expect(result.negativeEquity).toBe(0)
+  })
+})
+
+describe('monthlyRepaymentMinorUnits (WEB-37)', () => {
+  it('uses the standard amortisation formula', () => {
+    // EUR 342,000 over 30 years at 3.50% -> EUR 1,535.73 a month
+    expect(monthlyRepaymentMinorUnits(34200000, 350, 360)).toBe(153573)
+  })
+
+  it('splits the loan evenly when the rate is 0%', () => {
+    expect(monthlyRepaymentMinorUnits(36000000, 0, 360)).toBe(100000)
+  })
+
+  it('returns null when an input is missing', () => {
+    expect(monthlyRepaymentMinorUnits(null, 350, 360)).toBeNull()
+    expect(monthlyRepaymentMinorUnits(34200000, null, 360)).toBeNull()
+    expect(monthlyRepaymentMinorUnits(34200000, 350, null)).toBeNull()
+  })
+
+  // Cross-check (D13): AL-Web's formula gives the same cents as the AI engine's own
+  // +100 / +200 / +300 bps stress tests for every assessed mock application
+  it('matches the AI engine stress tests for every assessed application', () => {
+    const assessed = mockApplications.filter((a) => a.aiAssessment)
+    expect(assessed.length).toBeGreaterThan(0)
+    for (const app of assessed) {
+      const loan = app.propertySpecs.askingPriceMinorUnits - app.financialSpecs.depositMinorUnits
+      const term = app.financialSpecs.requestedTermMonths
+      const {
+        aprBps,
+        monthlyRepaymentMinorUnits: aiNow,
+        stressTests,
+      } = app.aiAssessment.affordability
+      expect(monthlyRepaymentMinorUnits(loan, aprBps, term)).toBe(aiNow)
+      for (const test of stressTests) {
+        expect(monthlyRepaymentMinorUnits(loan, test.aprBps, term)).toBe(
+          test.monthlyRepaymentMinorUnits,
+        )
+      }
+    }
+  })
+})
+
+describe('simulateRateShock (WEB-37)', () => {
+  const aoife = {
+    id: 'AL-2026-0148',
+    loanAmountMinorUnits: 34200000,
+    termMonths: 360,
+    aprBps: 350,
+    monthlyRepaymentMinorUnits: 153573,
+  }
+
+  it('adds the shock to the AI rate and recalculates the repayment', () => {
+    const { rows } = simulateRateShock([aoife], 200)
+    expect(rows[0]).toMatchObject({
+      stressedAprBps: 550,
+      simulatedRepaymentMinorUnits: 194184,
+      changeMinorUnits: 40611, // +EUR 406.11 a month
+    })
+  })
+
+  it('totals the portfolio and counts rows it could not simulate', () => {
+    const noRate = { ...aoife, id: 'X', aprBps: null }
+    const result = simulateRateShock([aoife, noRate], 100)
+    expect(result.totalNowMinorUnits).toBe(153573)
+    expect(result.totalSimulatedMinorUnits).toBe(173286)
+    expect(result.missingInputs).toBe(1)
+    expect(result.rows[1].simulatedRepaymentMinorUnits).toBeNull()
   })
 })

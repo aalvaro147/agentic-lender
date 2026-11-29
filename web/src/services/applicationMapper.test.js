@@ -61,6 +61,9 @@ describe('toPipelineRow', () => {
       ltvBps: 9278,
       dtiBps: 2810,
       lti: 3.98,
+      termMonths: 360,
+      aprBps: null, // this sample has no aprBps or repayment from the AI
+      monthlyRepaymentMinorUnits: null,
       recommendation: 'CONDITIONALLY_APPROVE',
       riskTier: 'medium',
       submittedAt: '2026-10-08T09:30:00Z',

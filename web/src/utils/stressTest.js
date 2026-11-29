@@ -1,7 +1,8 @@
-/* Macro stress test (E5). Pure functions, no React.
-   Stories: WEB-39 (market downturn: property value fall -> simulated LTV).
-   Decision D13: stress-test figures are what-if simulations calculated in AL-Web and are
-   always labelled "simulated"; the official ratios still come from the AI (D2, D8). */
+/*  Macro stress test (E5). Pure functions, no React.
+    Stories: WEB-39 (market downturn: property value fall -> simulated LTV),
+    WEB-37 (interest-rate shock: +100 to +300 bps -> simulated monthly repayment).
+    Decision D13: stress-test figures are what-if simulations calculated in AL-Web and are
+    always labelled "simulated"; the official ratios still come from the AI (D2, D8). */
 
 import { LTV_BANDS, getLtvBand } from './pipelineFilters'
 
@@ -55,5 +56,50 @@ export function simulateDownturn(activeRows, valueFallPercent) {
     rows,
     movedUpBand: rows.filter((row) => row.movesUpBand).length,
     negativeEquity: rows.filter((row) => row.negativeEquity).length,
+  }
+}
+
+/* ----------------------- INTEREST-RATE SHOCK (WEB-37) ----------------------- */
+
+export const RATE_SHOCK = { minBps: 100, maxBps: 300, stepBps: 25, defaultBps: 200 }
+
+// Standard amortisation formula: M = P x r / (1 - (1 + r)^-n), r = APR / 12, n = months.
+// Cents in, cents out (rounded). Returns null when an input is missing.
+// Matches the AI engine's own repayments and stress tests (see stressTest.test.js).
+export function monthlyRepaymentMinorUnits(principalMinorUnits, aprBps, termMonths) {
+  if (!Number.isInteger(principalMinorUnits) || principalMinorUnits <= 0) return null
+  if (!Number.isInteger(termMonths) || termMonths <= 0) return null
+  if (!Number.isInteger(aprBps) || aprBps < 0) return null
+  const monthlyRate = aprBps / 10000 / 12
+  if (monthlyRate === 0) return Math.round(principalMinorUnits / termMonths)
+  return Math.round((principalMinorUnits * monthlyRate) / (1 - (1 + monthlyRate) ** -termMonths))
+}
+
+// WEB-37: the repayment of every active application at its AI rate + shockBps.
+// "Now" is the AI's repayment; the change is simulated minus now.
+// The loan is the provisional asking price - deposit (TEMP(Q1-LOAN)).
+export function simulateRateShock(activeRows, shockBps) {
+  const rows = activeRows.map((row) => {
+    const stressedAprBps = Number.isInteger(row.aprBps) ? row.aprBps + shockBps : null
+    const simulated = monthlyRepaymentMinorUnits(
+      row.loanAmountMinorUnits,
+      stressedAprBps,
+      row.termMonths,
+    )
+    const now = row.monthlyRepaymentMinorUnits
+    return {
+      ...row,
+      stressedAprBps,
+      simulatedRepaymentMinorUnits: simulated,
+      changeMinorUnits: simulated !== null && Number.isInteger(now) ? simulated - now : null,
+    }
+  })
+  const complete = rows.filter((row) => row.changeMinorUnits !== null)
+  const sum = (key) => complete.reduce((total, row) => total + row[key], 0)
+  return {
+    rows,
+    totalNowMinorUnits: sum('monthlyRepaymentMinorUnits'),
+    totalSimulatedMinorUnits: sum('simulatedRepaymentMinorUnits'),
+    missingInputs: rows.length - complete.length,
   }
 }

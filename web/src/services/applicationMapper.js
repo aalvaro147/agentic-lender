@@ -72,6 +72,10 @@ export function toPipelineRow(doc, usersById = {}) {
     // from the AI engine (mock-0.2) and may change when it is aligned with Core.
     dtiBps: ai?.affordability?.dtiBps ?? null,
     lti: ai?.affordability?.loanToIncomeMultiple ?? null,
+    // WEB-37: inputs for the rate-shock simulation (TEMP(AI-FIELDS) for the AI names)
+    termMonths: doc.financialSpecs?.requestedTermMonths ?? null,
+    aprBps: ai?.affordability?.aprBps ?? null,
+    monthlyRepaymentMinorUnits: ai?.affordability?.monthlyRepaymentMinorUnits ?? null,
     recommendation,
     riskTier: RISK_BY_RECOMMENDATION[recommendation] ?? null,
 

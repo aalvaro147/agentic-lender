@@ -1,8 +1,8 @@
-/* WEB-39: market downturn on the stress test page (mock mode: 8 applications,
-   4 in the active portfolio - AL-2026-0148, 0147, 0145, 0144) */
+/* WEB-37 (interest-rate shock) and WEB-39 (market downturn) on the stress test page
+   (mock mode: 8 applications, 4 in the active portfolio - AL-2026-0148, 0147, 0145, 0144) */
 
 import { describe, it, expect } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { AuthContext } from '../auth/AuthContext'
@@ -90,5 +90,55 @@ describe('StressTestPage market downturn (WEB-39)', () => {
   it('labels the figures as simulated by AL-Web (D13)', () => {
     renderPage()
     expect(within(downturnSection()).getByText(/Simulated in AL-Web \(D13\)/)).toBeInTheDocument()
+  })
+})
+
+const shockSection = () => screen.getByRole('region', { name: 'Interest-rate shock' })
+const shockRowFor = (id) =>
+  within(shockSection())
+    .getAllByRole('row')
+    .find((row) => within(row).queryByText(id))
+const moveSlider = (bps) => fireEvent.change(screen.getByRole('slider'), { target: { value: bps } })
+
+describe('StressTestPage interest-rate shock (WEB-37)', () => {
+  it('limits the slider to +100 to +300 bps, starting at +200', () => {
+    renderPage()
+
+    const slider = screen.getByRole('slider')
+    expect(slider).toHaveAttribute('min', '100')
+    expect(slider).toHaveAttribute('max', '300')
+    expect(slider).toHaveValue('200')
+    expect(screen.getByText(/Rate increase/)).toHaveTextContent('Rate increase: +200 bps (2.00%)')
+  })
+
+  it('recalculates the repayment of every active application', () => {
+    renderPage()
+
+    expect(within(shockSection()).getAllByRole('row')).toHaveLength(5) // header + 4
+    const aoife = shockRowFor('AL-2026-0148')
+    expect(within(aoife).getByText('3.50%')).toBeInTheDocument() // AI rate
+    expect(within(aoife).getByText('5.50%')).toBeInTheDocument() // +200 bps
+    expect(within(aoife).getByText('\u20AC1,536')).toBeInTheDocument() // AI repayment
+    expect(within(aoife).getByText('\u20AC1,942')).toBeInTheDocument() // simulated
+    expect(within(aoife).getByText('+\u20AC406')).toBeInTheDocument()
+  })
+
+  it('updates the repayments and the portfolio total when the slider moves', () => {
+    renderPage()
+
+    moveSlider(300)
+    expect(screen.getByText(/Rate increase/)).toHaveTextContent('Rate increase: +300 bps (3.00%)')
+    expect(within(shockRowFor('AL-2026-0148')).getByText('\u20AC2,162')).toBeInTheDocument()
+    // 4 active loans: EUR 5,565.62 now, EUR 7,779.12 at +300 bps
+    expect(within(shockSection()).getByText(/\+\u20AC2,214 a month/)).toBeInTheDocument()
+  })
+
+  it('labels the figures as simulated with the amortisation formula (D13)', () => {
+    renderPage()
+    expect(
+      within(shockSection()).getByText(
+        /Simulated in AL-Web \(D13\) with the standard amortisation/,
+      ),
+    ).toBeInTheDocument()
   })
 })

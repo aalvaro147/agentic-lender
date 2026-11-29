@@ -1,6 +1,7 @@
 /* Macro stress test (E5), underwriter only.
    Stories: WEB-37 (interest-rate shock: +100 to +300 bps -> simulated repayments),
-   WEB-39 (market downturn: property value fall -> simulated LTV per application).
+  WEB-39 (market downturn: property value fall -> simulated LTV per application),
+   WEB-40 (before/after bars under each simulation, updating with the inputs).
    Decision D13: every stress figure is a what-if simulation calculated in AL-Web and
    labelled "simulated"; the official ratios on the pipeline and loan file stay the AI's.
    The portfolio updates live, like the pipeline (WEB-24). */
@@ -9,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import { subscribeApplications } from '../services/applicationService'
+import { BeforeAfterBars } from '../components/BeforeAfterBars'
 import {
   MAX_VALUE_FALL_PERCENT,
   RATE_SHOCK,
@@ -225,7 +227,18 @@ export function StressTestPage() {
                 </tbody>
               </table>
             </div>
-
+            <BeforeAfterBars
+              title="Monthly repayment: now and simulated"
+              items={rateShock.rows.map((row) => ({
+                id: row.id,
+                label: row.id,
+                before: row.monthlyRepaymentMinorUnits,
+                after: row.simulatedRepaymentMinorUnits,
+              }))}
+              format={formatCents}
+              beforeLabel="Now (AI)"
+              afterLabel="Simulated"
+            />
             <p className="mt-4 text-xs text-muted">
               Simulated in AL-Web (D13) with the standard amortisation formula: AI rate + increase,
               same loan and term. Loan = asking price - deposit (provisional, pending the group data
@@ -328,6 +341,19 @@ export function StressTestPage() {
                     </tbody>
                   </table>
                 </div>
+
+                <BeforeAfterBars
+                  title="Loan-to-value: now and simulated"
+                  items={downturn.rows.map((row) => ({
+                    id: row.id,
+                    label: row.id,
+                    before: row.ltvBps,
+                    after: row.simulatedLtvBps,
+                  }))}
+                  format={(bps) => formatBps(bps)}
+                  beforeLabel="Now (AI)"
+                  afterLabel="Simulated"
+                />
               </>
             )}
 

@@ -1,4 +1,5 @@
-/* WEB-37 (interest-rate shock) and WEB-39 (market downturn) on the stress test page
+/* WEB-37 (interest-rate shock), WEB-39 (market downturn) and WEB-40 (before/after bars)
+   on the stress test page
    (mock mode: 8 applications, 4 in the active portfolio - AL-2026-0148, 0147, 0145, 0144) */
 
 import { describe, it, expect } from 'vitest'
@@ -140,5 +141,40 @@ describe('StressTestPage interest-rate shock (WEB-37)', () => {
         /Simulated in AL-Web \(D13\) with the standard amortisation/,
       ),
     ).toBeInTheDocument()
+  })
+})
+
+describe('StressTestPage before/after bars (WEB-40)', () => {
+  const chartItem = (chartName, id) =>
+    within(screen.getByRole('figure', { name: chartName })).getByRole('listitem', { name: id })
+
+  it('compares the repayment now and simulated, and updates with the slider', () => {
+    renderPage()
+    const repayments = 'Monthly repayment: now and simulated'
+
+    expect(
+      within(chartItem(repayments, 'AL-2026-0148')).getByText('Now (AI): \u20AC1,536'),
+    ).toBeInTheDocument()
+    expect(
+      within(chartItem(repayments, 'AL-2026-0148')).getByText('Simulated: \u20AC1,942'),
+    ).toBeInTheDocument()
+
+    moveSlider(300)
+    expect(
+      within(chartItem(repayments, 'AL-2026-0148')).getByText('Simulated: \u20AC2,162'),
+    ).toBeInTheDocument()
+  })
+
+  it('compares the LTV now and simulated, and updates with the value fall', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const ltv = 'Loan-to-value: now and simulated'
+
+    expect(
+      within(chartItem(ltv, 'AL-2026-0144')).getByText('Simulated: 108.5%'),
+    ).toBeInTheDocument()
+
+    await setValueFall(user, '0')
+    expect(within(chartItem(ltv, 'AL-2026-0144')).getByText('Simulated: 97.7%')).toBeInTheDocument()
   })
 })

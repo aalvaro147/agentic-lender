@@ -210,7 +210,7 @@ The audit console (`/applications/{id}/audit`) shows the memo with the model ver
 date and a "Mock AI output" label while `isMock` is true. Per-agent output for WEB-32 to
 WEB-35 does not exist yet, so that part is a labelled placeholder (D7).
 
-### Stress test (`utils/stressTest.js`, WEB-37, WEB-39)
+### Stress test (`utils/stressTest.js`, WEB-37, WEB-39, WEB-40)
 
 Underwriter only. Uses the pipeline rows (live, as WEB-24) and simulates in AL-Web (D13).
 
@@ -227,6 +227,9 @@ Underwriter only. Uses the pipeline rows (live, as WEB-24) and simulates in AL-W
   `requestedTermMonths`. A test checks that the formula gives the AI engine's own
   `stressTests` repayments to the cent. The pipeline row now also carries `termMonths`,
   `aprBps` and `monthlyRepaymentMinorUnits` (`TEMP(AI-FIELDS)` for the AI names).
+- **Before/after bars (WEB-40):** each simulation shows the value now (AI) and the simulated
+  value as a pair of bars per application, with the values as text. Plain bars, no chart
+  library (`components/BeforeAfterBars.jsx`); they update when the inputs change.
 
 ## 7. Core API calls AL-Web will make (WEB-42, WEB-43)
 
@@ -386,3 +389,4 @@ Details and temporary notes: `web/src/mocks/README.md`.
 | v0.5    | 27 Nov 2026 | Credit memorandum mapping for the audit console (WEB-36)                                        |
 | v0.6    | 29 Nov 2026 | Stress test: market downturn (WEB-39); decision D13                                             |
 | v0.7    | 29 Nov 2026 | Stress test: interest-rate shock (WEB-37); rate inputs on the pipeline row                      |
+| v0.8    | 30 Nov 2026 | Stress test: before/after bars (WEB-40)                                                         |

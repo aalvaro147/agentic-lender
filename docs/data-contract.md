@@ -210,6 +210,18 @@ The audit console (`/applications/{id}/audit`) shows the memo with the model ver
 date and a "Mock AI output" label while `isMock` is true. Per-agent output for WEB-32 to
 WEB-35 does not exist yet, so that part is a labelled placeholder (D7).
 
+### Stress test (`utils/stressTest.js`, WEB-39)
+
+Underwriter only. Uses the pipeline rows (live, as WEB-24) and simulates in AL-Web (D13).
+
+- **Active portfolio:** `AI_DELIBERATED`, `UNDERWRITER_APPROVED` and `FUNDED` applications
+  that have an AI LTV. Applications not yet assessed and closed or rejected ones are left
+  out and counted.
+- **Market downturn (WEB-39):** simulated LTV = AI `ltvBps` / (1 - value fall), for a whole
+  fall from 0% to 50%. No loan amount is needed (Q1). An application moves into a higher
+  band when its simulated LTV crosses a pipeline LTV band limit; negative equity means a
+  simulated LTV above 100% (10000 bps).
+
 ## 7. Core API calls AL-Web will make (WEB-42, WEB-43)
 
 Base URL from `VITE_CORE_API_URL` (local: `http://localhost:8000`). Every call sends
@@ -321,6 +333,7 @@ audit log, not on-chain.
 | D10 | Before the AI has run, the collateral card shows the asking price and "Valuation pending AI assessment" (11 Nov)                                      |
 | D11 | Loan structure shows the AI's `aprBps` as "Indicative rate (AI)"; it already includes any BER discount. The settlement base rate is still Q5 (11 Nov) |
 | D12 | The deposit is shown with its share of the purchase price (deposit ÷ price) (11 Nov)                                                                  |
+| D13 | Stress-test figures are what-if simulations calculated in AL-Web, always labelled "simulated"; official ratios stay the AI's (29 Nov)                 |
 
 ## 9. Open questions
 
@@ -365,3 +378,4 @@ Details and temporary notes: `web/src/mocks/README.md`.
 | v0.3    | 11 Nov 2026 | Loan file mapping (WEB-26, WEB-30); decisions D5–D7                                             |
 | v0.4    | 11 Nov 2026 | Collateral and loan structure mapping (WEB-27, WEB-29); decisions D8–D12; `TEMP(AI-OVERVALUED)` |
 | v0.5    | 27 Nov 2026 | Credit memorandum mapping for the audit console (WEB-36)                                        |
+| v0.6    | 29 Nov 2026 | Stress test: market downturn (WEB-39); decision D13                                             |

@@ -1,5 +1,223 @@
-import { PagePlaceholder } from '../components/PagePlaceholder'
+/* Macro stress test (E5), underwriter only.
+   Stories: WEB-39 (market downturn: property value fall -> simulated LTV per application).
+   Decision D13: every stress figure is a what-if simulation calculated in AL-Web and
+   labelled "simulated"; the official ratios on the pipeline and loan file stay the AI's.
+   The portfolio updates live, like the pipeline (WEB-24). */
+
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router'
+import { useAuth } from '../auth/useAuth'
+import { subscribeApplications } from '../services/applicationService'
+import {
+  MAX_VALUE_FALL_PERCENT,
+  isValidValueFall,
+  simulateDownturn,
+  splitPortfolio,
+} from '../utils/stressTest'
+import { EMPTY, formatBps } from '../utils/format'
+
+const DEFAULT_VALUE_FALL = '10'
+
+// What happens to one application, in words (status is never shown by colour alone)
+function effectText(row) {
+  if (row.negativeEquity) return 'Negative equity'
+  if (row.movesUpBand) return 'Higher LTV band'
+  return 'No band change'
+}
 
 export function StressTestPage() {
-  return <PagePlaceholder title="Macro stress test" note="Coming in Sprint 2 (E5)." />
+  const { profile } = useAuth()
+  const [applications, setApplications] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [valueFall, setValueFall] = useState(DEFAULT_VALUE_FALL) // the input's text
+
+  /* ----------------------- LOAD DATA ----------------------- */
+
+  useEffect(() => {
+    return subscribeApplications(
+      profile,
+      (rows) => {
+        setApplications(rows)
+        setError('')
+        setLoading(false)
+      },
+      () => {
+        setError('Could not load applications. Please try again later.')
+        setLoading(false)
+      },
+    )
+  }, [profile])
+
+  /* ----------------------- DERIVED DATA ----------------------- */
+
+  const portfolio = useMemo(() => splitPortfolio(applications), [applications])
+  const fallPercent = valueFall.trim() === '' ? NaN : Number(valueFall)
+  const validFall = isValidValueFall(fallPercent)
+  const downturn = useMemo(
+    () => (validFall ? simulateDownturn(portfolio.active, fallPercent) : null),
+    [portfolio, validFall, fallPercent],
+  )
+  const leftOut = portfolio.notAssessed.length + portfolio.finished.length
+
+  /* ----------------------- RENDER ----------------------- */
+
+  const header = (
+    <header>
+      <h1 className="text-2xl font-semibold">Macro stress test</h1>
+      <p className="mt-1 text-sm text-muted">
+        Simulated shocks against the active portfolio (AI Deliberated, Underwriter Approved, Funded)
+      </p>
+    </header>
+  )
+
+  if (loading) {
+    return (
+      <div className="flex flex-col gap-6">
+        {header}
+        <p role="status" className="text-muted">
+          Loading applications…
+        </p>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col gap-6">
+        {header}
+        <p role="alert" className="rounded-md bg-risk-high-bg px-3 py-2 text-sm text-risk-high">
+          {error}
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      {header}
+
+      <p className="text-sm">
+        <span className="font-semibold">{portfolio.active.length} applications</span> in the active
+        portfolio.
+        {leftOut > 0 && (
+          <span className="text-muted">
+            {' '}
+            Not included: {portfolio.notAssessed.length} not yet assessed by the AI,{' '}
+            {portfolio.finished.length} closed or rejected.
+          </span>
+        )}
+      </p>
+
+      {portfolio.active.length === 0 ? (
+        <p className="rounded-lg border border-line bg-white p-8 text-center text-muted">
+          No applications in the active portfolio yet.
+        </p>
+      ) : (
+        <section
+          aria-label="Market downturn"
+          className="rounded-lg border border-line bg-white p-6"
+        >
+          <h2 className="text-xl font-semibold">Market downturn</h2>
+          <p className="mt-1 text-sm text-muted">
+            How a fall in property values changes each loan-to-value ratio.
+          </p>
+
+          <div className="mt-4 flex flex-col gap-1">
+            <label htmlFor="value-fall" className="text-sm font-medium">
+              Property value fall (%)
+            </label>
+            <input
+              id="value-fall"
+              type="number"
+              min="0"
+              max={MAX_VALUE_FALL_PERCENT}
+              step="1"
+              value={valueFall}
+              onChange={(e) => setValueFall(e.target.value)}
+              aria-invalid={!validFall}
+              aria-describedby="value-fall-help"
+              className="h-11 w-32 rounded-lg border border-slate-400 bg-white px-3"
+            />
+            <p
+              id="value-fall-help"
+              className={validFall ? 'text-xs text-muted' : 'text-xs font-medium text-risk-high'}
+            >
+              Enter a whole number from 0 to {MAX_VALUE_FALL_PERCENT}.
+            </p>
+          </div>
+
+          {downturn && (
+            <>
+              <p className="mt-4" aria-live="polite">
+                <span className="font-semibold">
+                  {downturn.movedUpBand} of {portfolio.active.length}
+                </span>{' '}
+                applications move into a higher LTV band ·{' '}
+                <span className="font-semibold">{downturn.negativeEquity}</span> in negative equity
+                (LTV above 100%)
+              </p>
+
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full border-collapse text-sm tabular-nums">
+                  <thead className="bg-page text-left text-xs text-muted">
+                    <tr>
+                      <th scope="col" className="px-4 py-2">
+                        Application
+                      </th>
+                      <th scope="col" className="px-4 py-2">
+                        Borrower
+                      </th>
+                      <th scope="col" className="px-4 py-2 text-right">
+                        LTV now (AI)
+                      </th>
+                      <th scope="col" className="px-4 py-2 text-right">
+                        Simulated LTV
+                      </th>
+                      <th scope="col" className="px-4 py-2">
+                        Band now
+                      </th>
+                      <th scope="col" className="px-4 py-2">
+                        Simulated band
+                      </th>
+                      <th scope="col" className="px-4 py-2">
+                        Effect
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {downturn.rows.map((row) => (
+                      <tr key={row.id} className="border-t border-line">
+                        <td className="px-4 py-2 font-mono text-xs">
+                          <Link
+                            to={`/applications/${row.id}`}
+                            className="text-brand hover:text-brand-dark"
+                          >
+                            {row.id}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-2">{row.borrowerName ?? EMPTY}</td>
+                        <td className="px-4 py-2 text-right">{formatBps(row.ltvBps)}</td>
+                        <td className="px-4 py-2 text-right font-semibold">
+                          {formatBps(row.simulatedLtvBps)}
+                        </td>
+                        <td className="px-4 py-2">{row.bandBefore.label}</td>
+                        <td className="px-4 py-2">{row.bandAfter.label}</td>
+                        <td className="px-4 py-2">{effectText(row)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
+          <p className="mt-4 text-xs text-muted">
+            Simulated in AL-Web (D13): simulated LTV = LTV now / (1 - value fall). The official LTV
+            comes from the AI assessment.
+          </p>
+        </section>
+      )}
+    </div>
+  )
 }

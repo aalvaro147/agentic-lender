@@ -1,0 +1,94 @@
+/* WEB-39: market downturn on the stress test page (mock mode: 8 applications,
+   4 in the active portfolio - AL-2026-0148, 0147, 0145, 0144) */
+
+import { describe, it, expect } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { AuthContext } from '../auth/AuthContext'
+import { StressTestPage } from './StressTestPage'
+
+const orla = { uid: 'mock-underwriter-01', role: 'underwriter', displayName: 'Orla Hennessy' }
+
+function renderPage() {
+  return render(
+    <AuthContext.Provider
+      value={{ user: { uid: orla.uid }, profile: orla, role: orla.role, loading: false }}
+    >
+      <MemoryRouter>
+        <StressTestPage />
+      </MemoryRouter>
+    </AuthContext.Provider>,
+  )
+}
+
+const downturnSection = () => screen.getByRole('region', { name: 'Market downturn' })
+const rowFor = (id) =>
+  within(downturnSection())
+    .getAllByRole('row')
+    .find((row) => within(row).queryByText(id))
+
+async function setValueFall(user, value) {
+  const input = screen.getByLabelText('Property value fall (%)')
+  await user.clear(input)
+  if (value !== '') await user.type(input, value)
+}
+
+describe('StressTestPage market downturn (WEB-39)', () => {
+  it('uses only the active portfolio and says what is left out', () => {
+    renderPage()
+
+    expect(screen.getByText('4 applications')).toBeInTheDocument()
+    expect(
+      screen.getByText(/Not included: 2 not yet assessed by the AI, 2 closed or rejected/),
+    ).toBeInTheDocument()
+    expect(within(downturnSection()).getAllByRole('row')).toHaveLength(5) // header + 4
+  })
+
+  it('shows the simulated LTV per application for the default 10% fall', () => {
+    renderPage()
+
+    expect(screen.getByLabelText('Property value fall (%)')).toHaveValue(10)
+    const aoife = rowFor('AL-2026-0148')
+    expect(within(aoife).getByText('89.3%')).toBeInTheDocument() // AI's LTV
+    expect(within(aoife).getByText('99.2%')).toBeInTheDocument() // simulated
+    expect(within(aoife).getByText('Higher LTV band')).toBeInTheDocument()
+  })
+
+  it('counts band moves and negative equity', () => {
+    renderPage()
+
+    const section = downturnSection()
+    expect(within(section).getByText('3 of 4')).toBeInTheDocument()
+    expect(within(rowFor('AL-2026-0144')).getByText('Negative equity')).toBeInTheDocument()
+    expect(within(rowFor('AL-2026-0144')).getByText('108.5%')).toBeInTheDocument()
+  })
+
+  it('recalculates when the value fall changes', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    await setValueFall(user, '0')
+    expect(within(downturnSection()).getByText('0 of 4')).toBeInTheDocument()
+    expect(within(rowFor('AL-2026-0148')).getByText('No band change')).toBeInTheDocument()
+
+    await setValueFall(user, '30')
+    // every application is above 100% LTV after a 30% fall
+    expect(within(downturnSection()).getAllByText('Negative equity')).toHaveLength(4)
+  })
+
+  it('asks for a valid number and hides the results when the input is out of range', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    await setValueFall(user, '60')
+    expect(screen.getByLabelText('Property value fall (%)')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('Enter a whole number from 0 to 50.')).toBeInTheDocument()
+    expect(within(downturnSection()).queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('labels the figures as simulated by AL-Web (D13)', () => {
+    renderPage()
+    expect(within(downturnSection()).getByText(/Simulated in AL-Web \(D13\)/)).toBeInTheDocument()
+  })
+})

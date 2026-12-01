@@ -1,0 +1,41 @@
+{
+  "_comment": "AL-AI-E2 cleaning options. true = apply the filter. Keys starting with _ are ignored.",
+
+  "remove_duplicates": true,
+
+  "remove_rows_missing_area": true,
+  "area_fill_method": "mean",
+  "area_out_of_range_as_missing": true,
+  "area_min_sqm": 10,
+  "area_max_sqm": 1000,
+
+  "remove_invalid_price": true,
+  "price_min_eur": 10000,
+  "price_max_eur": 10000000,
+
+  "remove_sites": true,
+  "exclude_property_types": [],
+
+  "remove_outside_country": true,
+  "allowed_counties": [
+    "Carlow", "Cavan", "Clare", "Cork", "Donegal", "Dublin", "Galway",
+    "Kerry", "Kildare", "Kilkenny", "Laois", "Leitrim", "Limerick",
+    "Longford", "Louth", "Mayo", "Meath", "Monaghan", "Offaly",
+    "Roscommon", "Sligo", "Tipperary", "Waterford", "Westmeath",
+    "Wexford", "Wicklow"
+  ],
+
+  "remove_ber_unknown": true,
+
+  "remove_missing_county": true,
+  "remove_missing_property_type": true,
+  "remove_missing_bedrooms": true,
+
+  "remove_bedrooms_out_of_range": true,
+  "bedrooms_min": 0,
+  "bedrooms_max": 12,
+
+  "remove_price_per_sqm_outliers": true,
+  "price_per_sqm_min": 500,
+  "price_per_sqm_max": 25000
+}

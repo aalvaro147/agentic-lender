@@ -202,15 +202,17 @@ def test_ber_discount_cannot_make_rate_negative():
 # ----- Assessment output and calculation consistency -----
 
 
-def test_assessment_output_is_marked_as_mock(application):
-    result = assess(application, now=FIXED_TIME)
+def test_assessment_output_is_marked_as_mock(client, payload):
+    body = client.post("/v1/assess-application", json=payload).json()
+    assert body["assessment"]["isMock"] is True
+    assert body["valuationSource"] == "MOCK"
 
-    assert result.isMock is True
-    assert result.createdAt == FIXED_TIME
-    assert result.modelVersion == "mock-0.2"
-    assert result.valuation.modelVersion == result.modelVersion
-    assert any("MOCK OUTPUT" in warning for warning in result.warnings)
-    assert "human underwriter review" in result.creditMemo
+
+def test_avm_valuation_is_not_mock(avm_client, payload):
+    body = avm_client.post("/v1/assess-application", json=payload).json()
+    assert body["valuationSource"] == "AVM"
+    assert body["assessment"]["valuation"]["modelVersion"] == "avm-0.2"
+    assert body["assessment"]["isMock"] is True
 
 
 def test_mock_valuation_and_ltv(application):

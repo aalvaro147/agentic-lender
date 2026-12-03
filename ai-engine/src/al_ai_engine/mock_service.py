@@ -1,11 +1,14 @@
-"""Mock assessment. All financial figures are calculated here in Python.
+"""Assessment service. All financial figures are calculated here in Python.
 
-Valuation and the recommendation rules are placeholders (isMock=True).
-Language models will only explain these numbers; they never calculate them.
+The valuation may come from the trained AVM (valuation=...) or from the mock
+placeholder. The recommendation rules and the credit memo are placeholder
+rules in both cases, so isMock stays True; valuation.valuationSource records
+which valuation was used. Language models only explain these numbers.
 """
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
+from typing import Any
 
 from .schemas import (
     Affordability, AiAssessment, AssessmentInput, BerRating,
@@ -27,9 +30,14 @@ class AssessmentConfig:
     conditional_ltv_bps: int = 8000         # placeholder
     overvalued_tolerance_pct: int = 5
     mock_value_pct_of_asking: int = 97      # mock "model" output
+    overvalued_advisory: bool = True        # confirmed: flag never moves the decision
 
 
 DEFAULT_CONFIG = AssessmentConfig()
+
+
+def _opt_int(value: Any) -> int | None:
+    return None if value is None else int(value)
 
 
 def monthly_repayment(principal: int, apr_bps: int, months: int) -> int:
@@ -57,18 +65,56 @@ def assess(
     data: AssessmentInput,
     cfg: AssessmentConfig = DEFAULT_CONFIG,
     now: datetime | None = None,
+    *,
+    valuation: dict[str, Any] | None = None,
 ) -> AiAssessment:
     fin, prop = data.financialSpecs, data.propertySpecs
-    warnings = ["MOCK OUTPUT: not a real valuation or lending decision."]
-
-    # Valuation (placeholder) and verified LTV on the lower of asking/estimate
     asking = prop.askingPriceMinorUnits
-    estimate = asking * cfg.mock_value_pct_of_asking // 100
+    warnings: list[str] = []
+
+    if valuation is None:
+        estimate = asking * cfg.mock_value_pct_of_asking // 100
+        value_low = value_high = None
+        error_band_bps = None
+        error_band_meaning = None
+        asking_vs_estimate = None
+        valuation_version = MODEL_VERSION
+        valuation_source = "MOCK"
+        target_meaning = "Mock estimate: percentage of asking price."
+        warnings.append("MOCK VALUATION: placeholder estimate, not a real valuation.")
+    else:
+        estimate = int(valuation["estimatedValueMinorUnits"])
+        value_low = _opt_int(valuation.get("valueLowMinorUnits"))
+        value_high = _opt_int(valuation.get("valueHighMinorUnits"))
+        error_band_bps = _opt_int(valuation.get("errorBandBps"))
+        error_band_meaning = valuation.get("errorBandMeaning")
+        asking_vs_estimate = _opt_int(valuation.get("askingVsEstimateBps"))
+        valuation_version = str(valuation.get("modelVersion") or MODEL_VERSION)
+        valuation_source = str(valuation.get("valuationSource") or "AVM")
+        target_meaning = str(valuation.get("targetMeaning") or "")
+
+    if estimate <= 0:
+        raise ValueError("valuation estimate must be positive")
+
+    warnings.append(
+        "MOCK COMMITTEE: recommendation and credit memo are placeholder rules, "
+        "not an underwriting decision."
+    )
+
+    # Verified LTV on the lower of asking price and estimate (confirmed rule).
     basis = min(asking, estimate)
     ltv_bps = (fin.loanAmountMinorUnits * 10000 + basis // 2) // basis
-    overvalued = asking > estimate * (100 + cfg.overvalued_tolerance_pct) / 100
+
+    # Advisory only: the flag never changes the recommendation.
+    if value_high is not None:
+        overvalued = asking > value_high
+    else:
+        overvalued = asking > estimate * (100 + cfg.overvalued_tolerance_pct) // 100
     if overvalued:
-        warnings.append("Asking price exceeds estimated value beyond tolerance.")
+        warnings.append(
+            "Asking price is above the valuation error band: advisory flag only, "
+            "it does not change the recommendation."
+        )
     if prop.berRating == BerRating.UNKNOWN:
         warnings.append("BER rating unknown: no BER rate discount applied.")
 
@@ -93,7 +139,10 @@ def assess(
             monthlyRepaymentMinorUnits=s_pay,
             disposableSurplusMinorUnits=income - fixed - s_pay,
         ))
-    pass_test = next(s for s in stress if s.rateIncreaseBps == cfg.stress_pass_bps)
+    pass_test = next(
+        (s for s in stress if s.rateIncreaseBps == cfg.stress_pass_bps),
+        stress[-1] if stress else None,
+    )
 
     # Placeholder recommendation rules
     reasons = []
@@ -105,11 +154,11 @@ def assess(
         reasons.append("LTV above placeholder maximum")
 
     conditions = []
-    if pass_test.disposableSurplusMinorUnits < 0:
+    if pass_test is not None and pass_test.disposableSurplusMinorUnits < 0:
         conditions.append(f"unaffordable at +{cfg.stress_pass_bps} bps")
     if ltv_bps > cfg.conditional_ltv_bps:
         conditions.append("LTV above conditional threshold")
-    if overvalued:
+    if overvalued and not cfg.overvalued_advisory:
         conditions.append("asking price above estimated value")
 
     if reasons:
@@ -124,18 +173,29 @@ def assess(
         f"Recommendation: {rec.value} ({'; '.join(why)}). "
         f"Loan {_eur(fin.loanAmountMinorUnits)} over {term} months at "
         f"{apr / 100:.2f}% APR; repayment {_eur(repay)}/month; "
-        f"LTV {ltv_bps / 100:.2f}%; DTI {dti_bps / 100:.2f}%; "
-        f"disposable surplus {_eur(surplus)}/month."
+        f"LTV {ltv_bps / 100:.2f}% on {_eur(basis)} "
+        f"(lower of asking {_eur(asking)} and estimate {_eur(estimate)}); "
+        f"DTI {dti_bps / 100:.2f}%; disposable surplus {_eur(surplus)}/month. "
+        f"Valuation source: {valuation_source} {valuation_version}."
     )
 
     return AiAssessment(
         recommendation=rec,
         createdAt=now or datetime.now(timezone.utc),
         modelVersion=MODEL_VERSION,
+        isMock=True,  # the committee text and rules are still mock
         valuation=Valuation(
             estimatedValueMinorUnits=estimate,
-            modelVersion=MODEL_VERSION,
+            modelVersion=valuation_version,
             ltvBps=ltv_bps,
+            valuationSource=valuation_source,
+            valueLowMinorUnits=value_low,
+            valueHighMinorUnits=value_high,
+            errorBandBps=error_band_bps,
+            errorBandMeaning=error_band_meaning,
+            askingVsEstimateBps=asking_vs_estimate,
+            overvaluedFlag=overvalued,
+            targetMeaning=target_meaning,
         ),
         affordability=Affordability(
             aprBps=apr,
@@ -149,6 +209,7 @@ def assess(
                 f"BER A1-A3 discount of {BER_DISCOUNT_BPS} bps applied.",
                 "DTI = (new repayment + existing debt) / net monthly income.",
                 "Surplus = income - expenses - existing debt - repayment.",
+                "Verified LTV uses the lower of asking price and valuation estimate.",
                 "Borrowing cap and LTV limits are placeholders, not regulatory rules.",
             ],
         ),

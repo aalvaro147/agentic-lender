@@ -1,16 +1,27 @@
-import json
-from pathlib import Path
-
 from fastapi.testclient import TestClient
 
 from al_ai_engine.main import app
 
 client = TestClient(app)
-FIXTURE = Path(__file__).parent.parent / "fixtures" / "requests" / "standard_application.json"
+URL = "/v1/assess-application"
 
 
-def load():
-    return json.loads(FIXTURE.read_text())
+def payload():
+    return {
+        "applicationId": "APP-0001",
+        "financialSpecs": {
+            "loanAmountMinorUnits": 28_000_000,
+            "requestedTermMonths": 300,
+            "netMonthlyIncomeMinorUnits": 650_000,
+            "monthlyExpensesMinorUnits": 180_000,
+            "existingMonthlyDebtMinorUnits": 20_000,
+        },
+        "propertySpecs": {
+            "askingPriceMinorUnits": 35_000_000,
+            "berRating": "B2",
+            "county": "Dublin",
+        },
+    }
 
 
 def test_health():
@@ -20,23 +31,22 @@ def test_health():
 
 
 def test_assessment_passes_through_application_id():
-    r = client.post("/api/v1/assess-application", json=load())
+    r = client.post(URL, json=payload())
     assert r.status_code == 200
     body = r.json()
-    assert body["application_id"] == "APP-0001"
-    assert body["is_mock"] is True
-    assert len(body["affordability"]["stress_tests"]) == 3
+    assert body["applicationId"] == "APP-0001"
+    a = body["aiAssessment"]
+    assert a["isMock"] is True
+    assert len(a["affordability"]["stressTests"]) == 3
 
 
 def test_invalid_term_rejected():
-    payload = load()
-    payload["loan"]["term_months"] = -5
-    assert client.post("/api/v1/assess-application", json=payload).status_code == 422
+    p = payload()
+    p["financialSpecs"]["requestedTermMonths"] = -5
+    assert client.post(URL, json=p).status_code == 422
 
 
-def test_missing_income_gives_warning():
-    payload = load()
-    payload["loan"]["net_monthly_income_eur"] = None
-    body = client.post("/api/v1/assess-application", json=payload).json()
-    assert body["affordability"]["dti_pct"] is None
-    assert any("income" in w.lower() for w in body["warnings"])
+def test_missing_income_is_rejected_not_zeroed():
+    p = payload()
+    p["financialSpecs"]["netMonthlyIncomeMinorUnits"] = None
+    assert client.post(URL, json=p).status_code == 422

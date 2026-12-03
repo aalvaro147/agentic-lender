@@ -8,24 +8,19 @@
 
 The platform is structured into four core subsystems that cover the complete lifecycle of a loan:
 
-1. **📱 Mobile Application (`AL-Mobile`)**
-   - **Role:** Retail Borrower Interface.
-   - **Tech Stack:** Android / Kotlin.
-   - **Functionality:** Provides prospective borrowers with an intuitive mobile UI to apply for loans, submit personal and financial credentials, input property specifications, and specify Building Energy Ratings (BER A1–A3) to access green loan incentives.
-
-2. **💻 Web Portal (`AL-Web`)**
+1. **💻 Web Portal (`AL-Web`)**
    - **Role:** Broker & Underwriter Operations.
    - **Tech Stack:** React, Vite.
    - **Functionality:** Centralized portal for mortgage brokers to manage their application pipeline and for bank underwriters to review loan details, evaluate AI deliberation logs, and sign off on credit decisions.
 
-3. **🧠 AI Engine (`AL-AI Engine`)**
+2. **🧠 AI Engine (`AL-AI Engine`)**
    - **Role:** Automated Valuation & Deliberation Committee.
    - **Tech Stack:** Python, Supervised Machine Learning & Multi-Agent Systems.
    - **Functionality:** 
      - **Supervised ML Model:** Automated Valuation Model (AVM) for objective property appraisal.
      - **Multi-Agent Deliberation Committee:** Orchestrates specialized agents (Affordability Agent, Valuation Agent, Market Search Agent with live data, and Underwriting Strategist Agent) to assess borrower affordability, stress-test risk profiles, and generate comprehensive credit memos.
 
-4. **⛓️ Core Infrastructure & Ledger (`AL-Core` / `al-core-ledger`)**
+3. **⛓️ Core Infrastructure & Ledger (`AL-Core` / `al-core-ledger`)**
    - **Role:** Centralized Data Layer, RBAC & Blockchain Settlement.
    - **Tech Stack:** Firebase Auth, Cloud Firestore, FastAPI / Firebase Admin / Web3.py, Hardhat, Solidity.
    - **Functionality:**

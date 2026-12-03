@@ -25,10 +25,16 @@ Collection: `applications/{applicationId}`. See
 [`applications.schema.json`](../firebase/schemas/applications.schema.json).
 
 * `applicationId` matches the Firestore document ID.
-* `borrowerId` and optional `brokerId` are Firebase UIDs.
+* `borrowerId` and optional `brokerId` are Firebase UIDs. Optional `borrowerName`
+  may be stored on the application so assigned brokers can display the borrower's
+  name without read access to `users/{borrowerId}`.
 * `status` moves through `APPLIED` → `AI_DELIBERATED` → `UNDERWRITER_APPROVED`
-  → `FUNDED` / `CLOSED`, or to `REJECTED`.
-* `financialSpecs` amounts are integer minor units, and terms are in months.
+  → `FUNDED` → `CLOSED`, or to `REJECTED`.
+* `financialSpecs` amounts are integer minor units, and terms are in months:
+  `grossIncomeMinorUnits` is **annual** gross income, `existingDebtMinorUnits`
+  is **monthly** existing debt repayments, and loan principal is derived as
+  `askingPriceMinorUnits - depositMinorUnits` (or taken from optional
+  `financialSpecs.loanAmountMinorUnits` when explicitly stored).
 * `propertySpecs.berRating` is a recognized Irish BER (`A1` … `G`) or
   `UNKNOWN`.
 * `aiAssessment` contains the AI recommendation, valuation and affordability
@@ -117,8 +123,10 @@ on-chain. The API derives the on-chain borrower pseudonym from the Firestore
 `borrowerId` using `BORROWER_HASH_SECRET`.
 
 Amounts are minor currency units; `35000000` means €350,000.00. APR uses basis
-points; `350` means 3.50%. For BER `A1`, `A2`, or `A3`, the contract subtracts
-25 bps, flooring the final APR at zero.
+points; `350` means 3.50%. `loan.baseAprBps` must be the **pre-discount** base
+APR (`aiAssessment.affordability.baseAprBps`, or `aprBps + 25` for legacy A1–A3
+assessments without `baseAprBps`), because `LoanToken.sol` subtracts 25 bps for
+BER `A1`, `A2`, or `A3`, flooring the final APR at zero.
 
 Example response:
 
@@ -169,6 +177,60 @@ Response:
 }
 ```
 
+## `POST /v1/applications/{applicationId}/funding`
+
+Underwriter only. Marks an `UNDERWRITER_APPROVED` application (with
+`blockchainTx.status == "CONFIRMED"`) as `FUNDED` and records a `LOAN_FUNDED`
+audit log. Repeating the exact same payload is idempotent; a different payload
+returns `409 FUNDING_ALREADY_RECORDED`.
+
+Request:
+
+```json
+{
+  "fundedAt": "2026-11-06T10:00:00Z",
+  "disbursementReference": "SEPA-2026-00042",
+  "notes": "Funds released to solicitor escrow."
+}
+```
+
+Response:
+
+```json
+{
+  "applicationId": "APP-10042",
+  "status": "FUNDED",
+  "fundingHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "idempotentRetry": false
+}
+```
+
+## `POST /v1/applications/{applicationId}/closure`
+
+Underwriter only. Marks a `FUNDED` application as `CLOSED` and records a
+`LOAN_CLOSED` audit log. Repeating the exact same payload is idempotent; a
+different payload returns `409 CLOSURE_ALREADY_RECORDED`.
+
+Request:
+
+```json
+{
+  "closedAt": "2026-12-01T15:00:00Z",
+  "reason": "Loan repaid in full."
+}
+```
+
+Response:
+
+```json
+{
+  "applicationId": "APP-10042",
+  "status": "CLOSED",
+  "closureHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "idempotentRetry": false
+}
+```
+
 ## Status and error codes
 
 | HTTP | `detail.code` | Meaning / client action |
@@ -176,7 +238,7 @@ Response:
 | 401 | `AUTH_REQUIRED`, `INVALID_TOKEN` | Sign in again and send a fresh Firebase ID token. |
 | 403 | `UNDERWRITER_REQUIRED`, `APPLICATION_FORBIDDEN`, `ROLE_REQUIRED` | The signed-in role cannot perform this action. |
 | 404 | `APPLICATION_NOT_FOUND` | Check the Firestore document ID. |
-| 409 | `APPLICATION_NOT_READY`, `APPLICATION_INVALID`, `APPROVAL_ALREADY_RECORDED`, `DECISION_ALREADY_RECORDED`, `ON_CHAIN_AUDIT_MISMATCH`, `ON_CHAIN_LOAN_MISMATCH` | Refresh application state; do not retry with a changed decision. |
+| 409 | `APPLICATION_NOT_READY`, `APPLICATION_INVALID`, `APPROVAL_ALREADY_RECORDED`, `DECISION_ALREADY_RECORDED`, `FUNDING_ALREADY_RECORDED`, `CLOSURE_ALREADY_RECORDED`, `ON_CHAIN_AUDIT_MISMATCH`, `ON_CHAIN_LOAN_MISMATCH` | Refresh application state; do not retry with a changed decision. |
 | 422 | Validation error / `INVALID_AUDIT_PAYLOAD` | Fix the request shape, values, timezone or JSON data. |
 | 502 | `LEDGER_SETTLEMENT_FAILED` | Retry the same approval payload after checking the RPC service. |
 

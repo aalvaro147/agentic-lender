@@ -50,3 +50,14 @@ def test_missing_income_is_rejected_not_zeroed():
     p = payload()
     p["financialSpecs"]["netMonthlyIncomeMinorUnits"] = None
     assert client.post(URL, json=p).status_code == 422
+
+
+def test_green_ber_exposes_pre_discount_base_apr_and_floor_area_alias():
+    p = payload()
+    p["propertySpecs"]["berRating"] = "A2"
+    p["propertySpecs"]["floorAreaSquareMetres"] = 120.5
+    r = client.post(URL, json=p)
+    assert r.status_code == 200
+    aff = r.json()["aiAssessment"]["affordability"]
+    assert aff["baseAprBps"] == 350
+    assert aff["aprBps"] == 325

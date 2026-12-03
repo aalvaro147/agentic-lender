@@ -29,10 +29,10 @@ function toLocation(county) {
   return county.startsWith('Co.') ? county : `Co. ${county}`
 }
 
-// TEMP(Q1-LOAN): AL-Core has no loan-amount field. Until Core confirms one,
-// loan = asking price − deposit. Replace with the agreed field (needed for the
-// settlement request's loan.principalMinorUnits).
+// Q1 resolved: use financialSpecs.loanAmountMinorUnits if stored, else askingPriceMinorUnits - depositMinorUnits.
 function toLoanAmount(propertySpecs, financialSpecs) {
+  const explicitLoan = financialSpecs?.loanAmountMinorUnits
+  if (Number.isInteger(explicitLoan) && explicitLoan > 0) return explicitLoan
   const asking = propertySpecs?.askingPriceMinorUnits
   const deposit = financialSpecs?.depositMinorUnits
   if (!Number.isInteger(asking) || !Number.isInteger(deposit)) return null
@@ -40,9 +40,8 @@ function toLoanAmount(propertySpecs, financialSpecs) {
   return loan > 0 ? loan : null
 }
 
-// TEMP(Q3-NAMES): names come from users/{uid}.displayName. With the current rules
-// only an underwriter can read other users' profiles, so a live broker gets null.
-// Update when Core changes the rules or adds a display-name field.
+// Q3 resolved: prefer borrowerName stored on the application document when present,
+// falling back to users/{uid}.displayName (readable by underwriters).
 function displayNameOf(uid, usersById) {
   if (!uid) return null
   return usersById[uid]?.displayName ?? null
@@ -60,7 +59,7 @@ export function toPipelineRow(doc, usersById = {}) {
     id: doc.applicationId ?? doc.id,
     status: doc.status,
     borrowerId: doc.borrowerId,
-    borrowerName: displayNameOf(doc.borrowerId, usersById),
+    borrowerName: doc.borrowerName ?? displayNameOf(doc.borrowerId, usersById),
     brokerId: doc.brokerId ?? null,
     brokerName: displayNameOf(doc.brokerId, usersById),
     location: toLocation(doc.propertySpecs?.county),

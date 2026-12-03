@@ -53,6 +53,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'applicationId',
           'borrowerId',
+          'borrowerName',
           'brokerId',
           'status',
           'financialSpecs',
@@ -60,6 +61,11 @@ service cloud.firestore {
           'createdAt',
           'updatedAt'
         ])
+        && (
+          !request.resource.data.keys().hasAny(['borrowerName'])
+          || request.resource.data.borrowerName == null
+          || request.resource.data.borrowerName is string
+        )
         && (
           (hasRole('borrower')
             && request.resource.data.borrowerId == request.auth.uid
@@ -78,7 +84,7 @@ service cloud.firestore {
           && request.resource.data.status == resource.data.status
           && request.resource.data.borrowerId == resource.data.borrowerId
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['financialSpecs', 'propertySpecs', 'updatedAt'])
+            .hasOnly(['financialSpecs', 'propertySpecs', 'borrowerName', 'updatedAt'])
       ) || (
         hasRole('broker')
           && resource.data.brokerId == request.auth.uid
@@ -86,7 +92,7 @@ service cloud.firestore {
           && request.resource.data.status == resource.data.status
           && request.resource.data.brokerId == resource.data.brokerId
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['financialSpecs', 'propertySpecs', 'updatedAt'])
+            .hasOnly(['financialSpecs', 'propertySpecs', 'borrowerName', 'updatedAt'])
       );
 
       allow delete: if false;

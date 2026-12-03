@@ -135,8 +135,10 @@ project, assigned test roles, a running Hardhat node, and deployed addresses.
 
 | Variable | Required | Purpose |
 |---|---:|---|
-| `FIREBASE_SERVICE_ACCOUNT_PATH` | Yes | Firebase Admin service-account JSON path (server only). |
-| `FIREBASE_PROJECT_ID` | Recommended | Firebase project ID. |
+| `FIREBASE_SERVICE_ACCOUNT_PATH` | Yes (unless emulator) | Firebase Admin service-account JSON path (server only). |
+| `FIREBASE_PROJECT_ID` | Recommended (Yes for emulator) | Firebase project ID (e.g. `demo-al`). |
+| `FIRESTORE_EMULATOR_HOST` | For emulator | Local Firestore emulator host (`127.0.0.1:8080`); requires `FIREBASE_AUTH_EMULATOR_HOST` and `FIREBASE_PROJECT_ID` when no service account is configured. |
+| `FIREBASE_AUTH_EMULATOR_HOST` | For emulator | Local Auth emulator host (`127.0.0.1:9099`). |
 | `BORROWER_HASH_SECRET` | Yes | Private secret used to derive a stable HMAC-SHA-256 borrower pseudonym. |
 | `EVM_RPC_URL` | Yes | JSON-RPC endpoint. |
 | `EVM_CHAIN_ID` | Recommended | Refuse startup if the RPC is connected to the wrong chain. |

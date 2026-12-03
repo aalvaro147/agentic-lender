@@ -193,6 +193,7 @@ def _affordability_agent(state: CommitteeState) -> CommitteeState:
         )
 
     aff = Affordability(
+        baseAprBps=cfg.base_apr_bps,
         aprBps=apr,
         monthlyRepaymentMinorUnits=repay,
         dtiBps=dti_bps,

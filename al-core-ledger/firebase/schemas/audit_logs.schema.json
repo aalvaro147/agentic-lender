@@ -13,7 +13,9 @@
         "AI_ASSESSMENT_CREATED",
         "UNDERWRITER_APPROVED",
         "UNDERWRITER_REJECTED",
-        "LEDGER_SETTLEMENT_CONFIRMED"
+        "LEDGER_SETTLEMENT_CONFIRMED",
+        "LOAN_FUNDED",
+        "LOAN_CLOSED"
       ]
     },
     "actorUid": { "type": "string", "minLength": 1 },

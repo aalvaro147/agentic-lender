@@ -74,6 +74,35 @@ class RejectionRequest(BaseModel):
         return value
 
 
+class FundingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    disbursement_reference: str = Field(alias="disbursementReference", min_length=1, max_length=256)
+    funded_at: datetime = Field(alias="fundedAt")
+    notes: str | None = Field(default=None, max_length=2_000)
+
+    @field_validator("funded_at")
+    @classmethod
+    def require_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("fundedAt must include a timezone")
+        return value
+
+
+class ClosureRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    reason: str = Field(min_length=1, max_length=2_000)
+    closed_at: datetime = Field(alias="closedAt")
+
+    @field_validator("closed_at")
+    @classmethod
+    def require_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("closedAt must include a timezone")
+        return value
+
+
 ApplicationStatus = Literal[
     "APPLIED",
     "AI_DELIBERATED",
@@ -129,4 +158,22 @@ class RejectionResponse(BaseModel):
     application_id: str = Field(alias="applicationId")
     status: Literal["REJECTED"]
     rejection_hash: str = Field(alias="rejectionHash")
+    idempotent_retry: bool = Field(alias="idempotentRetry")
+
+
+class FundingResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    application_id: str = Field(alias="applicationId")
+    status: Literal["FUNDED"]
+    funding_hash: str = Field(alias="fundingHash")
+    idempotent_retry: bool = Field(alias="idempotentRetry")
+
+
+class ClosureResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    application_id: str = Field(alias="applicationId")
+    status: Literal["CLOSED"]
+    closure_hash: str = Field(alias="closureHash")
     idempotent_retry: bool = Field(alias="idempotentRetry")

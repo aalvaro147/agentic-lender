@@ -58,6 +58,7 @@ allowed.
 | --------------------- | -------------- | ----------------------------------------------------------- |
 | `applicationId`       | string         | same as the document ID                                     |
 | `borrowerId`          | string         | borrower's uid                                              |
+| `borrowerName`        | string \| null | optional display name on the application (for broker views) |
 | `brokerId`            | string \| null | assigned broker's uid; `null` if the borrower applied alone |
 | `status`              | string         | see section 4                                               |
 | `financialSpecs`      | object         | see below                                                   |
@@ -69,14 +70,15 @@ allowed.
 | `createdAt`           | string         | date-time                                                   |
 | `updatedAt`           | string         | date-time, optional                                         |
 
-**`financialSpecs`** (all required, integers ≥ 0)
+**`financialSpecs`** (integers ≥ 0; `loanAmountMinorUnits` optional, ≥ 1)
 
-| Field                    | Notes                                                |
-| ------------------------ | ---------------------------------------------------- |
-| `grossIncomeMinorUnits`  | period not stated yet (Q2); AL-Web mocks use annual  |
-| `existingDebtMinorUnits` | period not stated yet (Q2); AL-Web mocks use monthly |
-| `depositMinorUnits`      |                                                      |
-| `requestedTermMonths`    | 1 to 600                                             |
+| Field                    | Notes                                                                    |
+| ------------------------ | ------------------------------------------------------------------------ |
+| `grossIncomeMinorUnits`  | **annual** gross borrower income                                         |
+| `existingDebtMinorUnits` | **monthly** existing debt repayments                                     |
+| `depositMinorUnits`      |                                                                          |
+| `loanAmountMinorUnits`   | optional explicit principal; when omitted, `askingPrice - deposit`       |
+| `requestedTermMonths`    | 1 to 600                                                                 |
 
 **`propertySpecs`**
 
@@ -109,7 +111,8 @@ APPLIED -> AI_DELIBERATED -> UNDERWRITER_APPROVED -> FUNDED -> CLOSED
 | `AI_DELIBERATED`       | AI service, after `aiAssessment` is complete     |
 | `UNDERWRITER_APPROVED` | Core API (`POST …/settlement`), underwriter only |
 | `REJECTED`             | Core API (`POST …/rejection`), underwriter only  |
-| `FUNDED`, `CLOSED`     | later lifecycle states; minting alone ≠ funded   |
+| `FUNDED`               | Core API (`POST …/funding`), underwriter only    |
+| `CLOSED`               | Core API (`POST …/closure`), underwriter only    |
 
 **AL-Web never writes** `AI_DELIBERATED`, `UNDERWRITER_APPROVED`, `REJECTED`,
 `underwriterApproval`, `underwriterDecision`, `blockchainTx` or `audit_logs` from the
@@ -129,6 +132,7 @@ are open objects. The fields AL-Web reads come from the AI engine's output (vers
 | `valuation.ltvBps`, `currency`, `modelVersion`        | AI      | pipeline LTV; settlement request                                              |
 | `affordability.dtiBps`                                | AI      | pipeline DTI (WEB-28)                                                         |
 | `affordability.loanToIncomeMultiple`                  | AI      | pipeline LTI                                                                  |
+| `affordability.baseAprBps`                            | AI      | base APR **before** any BER discount (for settlement)                         |
 | `affordability.aprBps`                                | AI      | APR **after** any BER discount (see Q5)                                       |
 | `affordability.monthlyRepaymentMinorUnits`            | AI      | DTI breakdown (WEB-28)                                                        |
 | `affordability.disposableSurplusMinorUnits`           | AI      | DTI breakdown (WEB-28)                                                        |
@@ -269,8 +273,8 @@ Where AL-Web takes each value:
 | `approvedAt`               | time of the underwriter's confirmation, with zone         | agreed |
 | `creditMemo`               | `aiAssessment.creditMemo`, as reviewed by the underwriter | agreed |
 | `valuation`                | `aiAssessment.valuation` (same four fields)               | agreed |
-| `loan.principalMinorUnits` | no stored field yet                                       | **Q1** |
-| `loan.baseAprBps`          | base APR **before** the BER discount                      | **Q5** |
+| `loan.principalMinorUnits` | `financialSpecs.loanAmountMinorUnits` or `askingPriceMinorUnits - depositMinorUnits` | agreed (Q1) |
+| `loan.baseAprBps`          | `aiAssessment.affordability.baseAprBps` (pre-BER discount; `aprBps + 25` on legacy A1–A3 docs) | agreed (Q5) |
 | `loan.termMonths`          | `financialSpecs.requestedTermMonths`                      | agreed |
 | `loan.berRating`           | `propertySpecs.berRating`                                 | agreed |
 | `loan.recipientAddress`    | `users/{borrowerId}.walletAddress` (underwriter read)     | agreed |
@@ -315,6 +319,29 @@ audit log, not on-chain.
 }
 ```
 
+### `POST /v1/applications/{applicationId}/funding`
+
+Allowed only when the application is `UNDERWRITER_APPROVED` with `blockchainTx.status == "CONFIRMED"`.
+
+```json
+{
+  "fundedAt": "2026-11-06T10:00:00Z",
+  "disbursementReference": "SEPA-2026-00042",
+  "notes": "Funds released to solicitor escrow."
+}
+```
+
+### `POST /v1/applications/{applicationId}/closure`
+
+Allowed only when the application is `FUNDED`.
+
+```json
+{
+  "closedAt": "2026-12-01T15:00:00Z",
+  "reason": "Loan repaid in full."
+}
+```
+
 ### Errors AL-Web must show explicitly
 
 | HTTP | `detail.code`                                                                                                                                                 | AL-Web action                                                |
@@ -322,7 +349,7 @@ audit log, not on-chain.
 | 401  | `AUTH_REQUIRED`, `INVALID_TOKEN`                                                                                                                              | ask the user to sign in again                                |
 | 403  | `UNDERWRITER_REQUIRED`, `APPLICATION_FORBIDDEN`, `ROLE_REQUIRED`                                                                                              | "Not authorised" message                                     |
 | 404  | `APPLICATION_NOT_FOUND`                                                                                                                                       | "Application not found"                                      |
-| 409  | `APPLICATION_NOT_READY`, `APPLICATION_INVALID`, `APPROVAL_ALREADY_RECORDED`, `DECISION_ALREADY_RECORDED`, `ON_CHAIN_AUDIT_MISMATCH`, `ON_CHAIN_LOAN_MISMATCH` | refresh the application; never retry with a changed decision |
+| 409  | `APPLICATION_NOT_READY`, `APPLICATION_INVALID`, `APPROVAL_ALREADY_RECORDED`, `DECISION_ALREADY_RECORDED`, `FUNDING_ALREADY_RECORDED`, `CLOSURE_ALREADY_RECORDED`, `ON_CHAIN_AUDIT_MISMATCH`, `ON_CHAIN_LOAN_MISMATCH` | refresh the application; never retry with a changed decision |
 | 422  | validation error, `INVALID_AUDIT_PAYLOAD`                                                                                                                     | show the field problem                                       |
 | 502  | `LEDGER_SETTLEMENT_FAILED`                                                                                                                                    | offer "Retry" with the same payload                          |
 
@@ -346,16 +373,17 @@ audit log, not on-chain.
 
 ## 9. Open questions
 
-| #   | Question                                                                                                                                                                               | Owner        |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| Q1  | Where is the loan amount stored? Settlement needs `loan.principalMinorUnits`. Confirm "asking price − deposit" or add a field                                                          | AL-Core      |
-| Q2  | Is `grossIncomeMinorUnits` monthly or annual? Is `existingDebtMinorUnits` a monthly repayment or a total balance?                                                                      | AL-Core      |
-| Q3  | How does a broker see client names? Rules block `users/{borrowerId}` for brokers                                                                                                       | AL-Core      |
-| Q4  | Will the AI return a risk tier, and with which values?                                                                                                                                 | AI + group   |
-| Q5  | Which value is `loan.baseAprBps`? The AI's `affordability.aprBps` already includes the 25 bps BER A1–A3 discount, and the contract subtracts it again; sending it would discount twice | AI + AL-Core |
+| #   | Question                                               | Owner      |
+| --- | ------------------------------------------------------ | ---------- |
+| Q4  | Will the AI return a risk tier, and with which values? | AI + group |
 
-Resolved since v0.1: statuses (`REJECTED` added, uppercase), who calculates LTV/LTI/DTI
-(the AI engine).
+Resolved:
+
+- **Q1:** `principalMinorUnits` uses `financialSpecs.loanAmountMinorUnits` when stored, otherwise `askingPriceMinorUnits - depositMinorUnits`.
+- **Q2:** `grossIncomeMinorUnits` is **annual** gross income; `existingDebtMinorUnits` is **monthly** existing debt repayment.
+- **Q3:** `applications/{applicationId}.borrowerName` (optional string) lets assigned brokers read the borrower's display name while keeping `users/{uid}` restricted.
+- **Q5:** `aiAssessment.affordability.baseAprBps` carries the pre-BER-discount APR for `loan.baseAprBps` in settlement requests.
+- Statuses (`REJECTED` added, uppercase), who calculates LTV/LTI/DTI (the AI engine).
 
 ## 10. Temporary items register
 
@@ -390,3 +418,4 @@ Details and temporary notes: `web/src/mocks/README.md`.
 | v0.6    | 29 Nov 2026 | Stress test: market downturn (WEB-39); decision D13                                             |
 | v0.7    | 29 Nov 2026 | Stress test: interest-rate shock (WEB-37); rate inputs on the pipeline row                      |
 | v0.8    | 30 Nov 2026 | Stress test: before/after bars (WEB-40)                                                         |
+| v0.9    | 03 Dec 2026 | Resolve Q1, Q2, Q3, Q5 (`borrowerName`, periods, `baseAprBps`); document `/funding` and `/closure` |

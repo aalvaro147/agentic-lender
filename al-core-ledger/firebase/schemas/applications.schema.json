@@ -6,6 +6,7 @@
   "properties": {
     "applicationId": { "type": "string", "minLength": 1 },
     "borrowerId": { "type": "string", "minLength": 1 },
+    "borrowerName": { "type": ["string", "null"] },
     "brokerId": { "type": ["string", "null"] },
     "status": {
       "type": "string",
@@ -22,9 +23,26 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "grossIncomeMinorUnits": { "type": "integer", "minimum": 0 },
-        "existingDebtMinorUnits": { "type": "integer", "minimum": 0 },
-        "depositMinorUnits": { "type": "integer", "minimum": 0 },
+        "grossIncomeMinorUnits": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Annual gross borrower income in minor currency units."
+        },
+        "existingDebtMinorUnits": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Monthly existing debt repayments in minor currency units."
+        },
+        "depositMinorUnits": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Borrower deposit in minor currency units."
+        },
+        "loanAmountMinorUnits": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Optional explicit principal; when omitted, principalMinorUnits = askingPriceMinorUnits - depositMinorUnits."
+        },
         "requestedTermMonths": { "type": "integer", "minimum": 1, "maximum": 600 }
       },
       "required": [

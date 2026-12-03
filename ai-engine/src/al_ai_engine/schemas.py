@@ -99,7 +99,7 @@ class PropertySpecs(BaseModel):
         if isinstance(normalized.get("county"), str):
             normalized["county"] = normalized["county"].strip()
         _copy_alias(normalized, "propertyType", ["property_type"])
-        _copy_alias(normalized, "floorAreaSqM", ["floor_area_sqm"])
+        _copy_alias(normalized, "floorAreaSqM", ["floor_area_sqm", "floorAreaSquareMetres"])
         return normalized
 
 
@@ -137,6 +137,7 @@ class StressTest(BaseModel):
 
 
 class Affordability(BaseModel):
+    baseAprBps: int | None = None
     aprBps: int
     monthlyRepaymentMinorUnits: int
     dtiBps: int

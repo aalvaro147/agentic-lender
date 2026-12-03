@@ -219,3 +219,18 @@ describe('toLoanFile credit memo (WEB-36)', () => {
     expect(toLoanFile(DELIBERATED, USERS).creditMemo).toBeNull()
   })
 })
+
+describe('Core contract resolutions (Q1, Q3)', () => {
+  it('uses borrowerName on the application document when users cannot be read (Q3)', () => {
+    const withName = { ...DELIBERATED, borrowerName: 'Aoife Murphy' }
+    expect(toPipelineRow(withName).borrowerName).toBe('Aoife Murphy')
+  })
+
+  it('prefers explicit financialSpecs.loanAmountMinorUnits when provided (Q1)', () => {
+    const withExplicitLoan = {
+      ...APPLIED,
+      financialSpecs: { ...APPLIED.financialSpecs, loanAmountMinorUnits: 25500000 },
+    }
+    expect(toPipelineRow(withExplicitLoan).loanAmountMinorUnits).toBe(25500000)
+  })
+})

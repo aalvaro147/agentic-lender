@@ -198,6 +198,7 @@ def assess(
             targetMeaning=target_meaning,
         ),
         affordability=Affordability(
+            baseAprBps=cfg.base_apr_bps,
             aprBps=apr,
             monthlyRepaymentMinorUnits=repay,
             dtiBps=dti_bps,

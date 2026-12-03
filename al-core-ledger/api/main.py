@@ -15,12 +15,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from firebase_admin import auth as firebase_auth
 from firebase_admin import credentials, firestore
+from google.auth.credentials import AnonymousCredentials
 from pydantic import BaseModel
 from web3 import Web3
 from web3.exceptions import ContractLogicError, Web3Exception
 
 from api.core import canonical_sha256, pseudonymous_borrower_hash, stable_token_id
 from api.schemas import (
+    ClosureRequest,
+    ClosureResponse,
+    FundingRequest,
+    FundingResponse,
     HealthResponse,
     RejectionRequest,
     RejectionResponse,
@@ -44,8 +49,10 @@ class ConfigurationError(RuntimeError):
 
 @dataclass(frozen=True)
 class Settings:
-    firebase_service_account_path: Path
+    firebase_service_account_path: Path | None
     firebase_project_id: str | None
+    firestore_emulator_host: str | None
+    firebase_auth_emulator_host: str | None
     borrower_hash_secret: str
     evm_rpc_url: str
     evm_chain_id: int | None
@@ -58,18 +65,31 @@ class Settings:
 
     @classmethod
     def from_environment(cls) -> Settings:
-        service_account = os.environ.get("FIREBASE_SERVICE_ACCOUNT_PATH")
+        service_account = os.environ.get("FIREBASE_SERVICE_ACCOUNT_PATH") or None
+        project_id = os.environ.get("FIREBASE_PROJECT_ID") or None
+        firestore_emulator_host = os.environ.get("FIRESTORE_EMULATOR_HOST") or None
+        auth_emulator_host = os.environ.get("FIREBASE_AUTH_EMULATOR_HOST") or None
         hash_secret = os.environ.get("BORROWER_HASH_SECRET")
         rpc_url = os.environ.get("EVM_RPC_URL")
         audit_address = os.environ.get("AUDIT_REGISTRY_ADDRESS")
         loan_address = os.environ.get("LOAN_TOKEN_ADDRESS")
         required = {
-            "FIREBASE_SERVICE_ACCOUNT_PATH": service_account,
             "BORROWER_HASH_SECRET": hash_secret,
             "EVM_RPC_URL": rpc_url,
             "AUDIT_REGISTRY_ADDRESS": audit_address,
             "LOAN_TOKEN_ADDRESS": loan_address,
         }
+        if not service_account:
+            if firestore_emulator_host or auth_emulator_host:
+                required.update(
+                    {
+                        "FIRESTORE_EMULATOR_HOST": firestore_emulator_host,
+                        "FIREBASE_AUTH_EMULATOR_HOST": auth_emulator_host,
+                        "FIREBASE_PROJECT_ID": project_id,
+                    }
+                )
+            else:
+                required["FIREBASE_SERVICE_ACCOUNT_PATH"] = service_account
         missing = [key for key, value in required.items() if not value]
         if missing:
             raise ConfigurationError(f"Missing required environment variables: {', '.join(missing)}")
@@ -91,8 +111,10 @@ class Settings:
             raise ConfigurationError("EVM_CONFIRMATION_TIMEOUT_SECONDS must be greater than zero")
 
         return cls(
-            firebase_service_account_path=Path(service_account),
-            firebase_project_id=os.environ.get("FIREBASE_PROJECT_ID"),
+            firebase_service_account_path=Path(service_account) if service_account else None,
+            firebase_project_id=project_id,
+            firestore_emulator_host=firestore_emulator_host,
+            firebase_auth_emulator_host=auth_emulator_host,
             borrower_hash_secret=hash_secret,
             evm_rpc_url=rpc_url,
             evm_chain_id=chain_id,
@@ -137,20 +159,38 @@ def _read_contract_abi(artifacts_directory: Path, contract_name: str) -> list[di
     return abi
 
 
-def build_services(settings: Settings) -> Services:
-    if not settings.firebase_service_account_path.is_file():
+class _EmulatorCredentials(credentials.Base):
+    """Anonymous credentials for local Firebase Emulator Suite development."""
+
+    def get_credential(self) -> AnonymousCredentials:
+        return AnonymousCredentials()
+
+
+def _init_firebase_app(settings: Settings) -> firebase_admin.App:
+    if settings.firebase_service_account_path is not None:
+        if not settings.firebase_service_account_path.is_file():
+            raise ConfigurationError(
+                f"Firebase service account file not found: {settings.firebase_service_account_path}"
+            )
+        firebase_credential: credentials.Base = credentials.Certificate(
+            str(settings.firebase_service_account_path)
+        )
+    elif settings.firestore_emulator_host and settings.firebase_auth_emulator_host:
+        firebase_credential = _EmulatorCredentials()
+    else:
         raise ConfigurationError(
-            f"Firebase service account file not found: {settings.firebase_service_account_path}"
+            "Configure FIREBASE_SERVICE_ACCOUNT_PATH or both FIRESTORE_EMULATOR_HOST and FIREBASE_AUTH_EMULATOR_HOST"
         )
 
     try:
-        firebase_app = firebase_admin.get_app()
+        return firebase_admin.get_app()
     except ValueError:
         firebase_options = {"projectId": settings.firebase_project_id} if settings.firebase_project_id else None
-        firebase_app = firebase_admin.initialize_app(
-            credentials.Certificate(str(settings.firebase_service_account_path)),
-            firebase_options,
-        )
+        return firebase_admin.initialize_app(firebase_credential, firebase_options)
+
+
+def build_services(settings: Settings) -> Services:
+    firebase_app = _init_firebase_app(settings)
 
     web3 = Web3(Web3.HTTPProvider(settings.evm_rpc_url))
     if not web3.is_connected():
@@ -282,6 +322,37 @@ def _canonical_rejection_payload(
         "applicationId": application_id,
         "rejectedByUid": underwriter_uid,
         "rejectedAt": request.rejected_at.astimezone(timezone.utc).isoformat(),
+        "reason": request.reason,
+    }
+
+
+def _canonical_funding_payload(
+    application_id: str,
+    underwriter_uid: str,
+    request: FundingRequest,
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "version": 1,
+        "applicationId": application_id,
+        "fundedByUid": underwriter_uid,
+        "fundedAt": request.funded_at.astimezone(timezone.utc).isoformat(),
+        "disbursementReference": request.disbursement_reference,
+    }
+    if request.notes is not None:
+        payload["notes"] = request.notes
+    return payload
+
+
+def _canonical_closure_payload(
+    application_id: str,
+    underwriter_uid: str,
+    request: ClosureRequest,
+) -> dict[str, Any]:
+    return {
+        "version": 1,
+        "applicationId": application_id,
+        "closedByUid": underwriter_uid,
+        "closedAt": request.closed_at.astimezone(timezone.utc).isoformat(),
         "reason": request.reason,
     }
 
@@ -436,6 +507,90 @@ def _reserve_rejection(
                 "createdAt": rejected_at,
                 "details": {"reason": request.reason},
                 "auditHash": rejection_hash,
+            },
+            merge=True,
+        )
+        return False
+
+    return reserve(transaction)
+
+
+def _reserve_lifecycle_transition(
+    services: Services,
+    application_id: str,
+    underwriter: Principal,
+    *,
+    required_status: str,
+    target_status: str,
+    log_prefix: str,
+    event_type: str,
+    conflict_code: str,
+    transition_at: datetime,
+    details: dict[str, Any],
+    audit_hash: str,
+    require_confirmed_ledger: bool = False,
+) -> bool:
+    """Atomically advance an application to FUNDED or CLOSED and record an idempotent audit log."""
+    application_ref = services.db.collection("applications").document(application_id)
+    audit_log_ref = services.db.collection("audit_logs").document(f"{log_prefix}-{application_id}")
+    transaction = services.db.transaction()
+
+    @firestore.transactional
+    def reserve(transaction_value: Any) -> bool:
+        snapshot = application_ref.get(transaction=transaction_value)
+        if not snapshot.exists:
+            raise _http_error(status.HTTP_404_NOT_FOUND, "APPLICATION_NOT_FOUND", "Application not found.")
+        application = snapshot.to_dict() or {}
+        current_status = application.get("status")
+        if current_status == target_status:
+            log_snapshot = audit_log_ref.get(transaction=transaction_value)
+            existing_log = (log_snapshot.to_dict() or {}) if log_snapshot.exists else {}
+            if existing_log.get("auditHash") == audit_hash:
+                return True
+            raise _http_error(
+                status.HTTP_409_CONFLICT,
+                conflict_code,
+                f"A different {log_prefix} decision is already recorded for this application.",
+            )
+        if current_status != required_status:
+            raise _http_error(
+                status.HTTP_409_CONFLICT,
+                "APPLICATION_NOT_READY",
+                f"Only a {required_status} application can transition to {target_status}.",
+            )
+        if require_confirmed_ledger and (application.get("blockchainTx") or {}).get("status") != "CONFIRMED":
+            raise _http_error(
+                status.HTTP_409_CONFLICT,
+                "APPLICATION_NOT_READY",
+                "Blockchain settlement must be CONFIRMED before marking the loan FUNDED.",
+            )
+        borrower_id = application.get("borrowerId")
+        if not isinstance(borrower_id, str) or not borrower_id:
+            raise _http_error(
+                status.HTTP_409_CONFLICT,
+                "APPLICATION_INVALID",
+                "Application has no borrowerId.",
+            )
+
+        at_utc = transition_at.astimezone(timezone.utc)
+        transaction_value.update(
+            application_ref,
+            {
+                "status": target_status,
+                "updatedAt": firestore.SERVER_TIMESTAMP,
+            },
+        )
+        transaction_value.set(
+            audit_log_ref,
+            {
+                "applicationId": application_id,
+                "borrowerId": borrower_id,
+                "brokerId": application.get("brokerId"),
+                "eventType": event_type,
+                "actorUid": underwriter.uid,
+                "createdAt": at_utc,
+                "details": details,
+                "auditHash": audit_hash,
             },
             merge=True,
         )
@@ -797,6 +952,94 @@ def create_app(services: Services | None = None) -> FastAPI:
             "status": "REJECTED",
             "rejectionHash": rejection_hash,
             "idempotentRetry": already_rejected,
+        }
+
+    @application.post(
+        "/v1/applications/{application_id}/funding",
+        tags=["Applications"],
+        status_code=status.HTTP_200_OK,
+        response_model=FundingResponse,
+    )
+    def fund_application(
+        request: Request,
+        application_id: Annotated[
+            str,
+            ApiPath(min_length=1, max_length=128, pattern=APPLICATION_ID_PATTERN),
+        ],
+        payload: FundingRequest,
+        principal: Annotated[Principal, Depends(_current_principal)],
+    ) -> dict[str, str | bool]:
+        if principal.role != "underwriter":
+            raise _http_error(status.HTTP_403_FORBIDDEN, "UNDERWRITER_REQUIRED", "Underwriter role required.")
+
+        services_value: Services = request.app.state.services
+        funding_hash = canonical_sha256(
+            _canonical_funding_payload(application_id, principal.uid, payload)
+        )
+        details: dict[str, Any] = {"disbursementReference": payload.disbursement_reference}
+        if payload.notes is not None:
+            details["notes"] = payload.notes
+        already_funded = _reserve_lifecycle_transition(
+            services_value,
+            application_id,
+            principal,
+            required_status="UNDERWRITER_APPROVED",
+            target_status="FUNDED",
+            log_prefix="funding",
+            event_type="LOAN_FUNDED",
+            conflict_code="FUNDING_ALREADY_RECORDED",
+            transition_at=payload.funded_at,
+            details=details,
+            audit_hash=funding_hash,
+            require_confirmed_ledger=True,
+        )
+        return {
+            "applicationId": application_id,
+            "status": "FUNDED",
+            "fundingHash": funding_hash,
+            "idempotentRetry": already_funded,
+        }
+
+    @application.post(
+        "/v1/applications/{application_id}/closure",
+        tags=["Applications"],
+        status_code=status.HTTP_200_OK,
+        response_model=ClosureResponse,
+    )
+    def close_application(
+        request: Request,
+        application_id: Annotated[
+            str,
+            ApiPath(min_length=1, max_length=128, pattern=APPLICATION_ID_PATTERN),
+        ],
+        payload: ClosureRequest,
+        principal: Annotated[Principal, Depends(_current_principal)],
+    ) -> dict[str, str | bool]:
+        if principal.role != "underwriter":
+            raise _http_error(status.HTTP_403_FORBIDDEN, "UNDERWRITER_REQUIRED", "Underwriter role required.")
+
+        services_value: Services = request.app.state.services
+        closure_hash = canonical_sha256(
+            _canonical_closure_payload(application_id, principal.uid, payload)
+        )
+        already_closed = _reserve_lifecycle_transition(
+            services_value,
+            application_id,
+            principal,
+            required_status="FUNDED",
+            target_status="CLOSED",
+            log_prefix="closure",
+            event_type="LOAN_CLOSED",
+            conflict_code="CLOSURE_ALREADY_RECORDED",
+            transition_at=payload.closed_at,
+            details={"reason": payload.reason},
+            audit_hash=closure_hash,
+        )
+        return {
+            "applicationId": application_id,
+            "status": "CLOSED",
+            "closureHash": closure_hash,
+            "idempotentRetry": already_closed,
         }
 
     return application

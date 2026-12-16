@@ -45,9 +45,8 @@ export function LoanStructureCard({ loanStructure }) {
           strong
         />
       </dl>
-      {/* TEMP(Q1-LOAN): remove this note when the loan-amount field is agreed */}
       <p className="mt-3 text-xs text-muted">
-        Loan requested = purchase price minus deposit (provisional).
+        Loan amount is the requested principal from the application.
       </p>
     </section>
   )

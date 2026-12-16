@@ -23,6 +23,48 @@ service cloud.firestore {
         || hasRole('underwriter');
     }
 
+    function validFinancialSpecs(specs) {
+      return specs is map
+        && specs.keys().hasOnly([
+          'grossIncomeMinorUnits',
+          'existingDebtMinorUnits',
+          'depositMinorUnits',
+          'loanAmountMinorUnits',
+          'requestedTermMonths',
+          'netMonthlyIncomeMinorUnits',
+          'monthlyExpensesMinorUnits',
+          'existingMonthlyDebtMinorUnits'
+        ])
+        && specs.keys().hasAll([
+          'grossIncomeMinorUnits',
+          'existingDebtMinorUnits',
+          'depositMinorUnits',
+          'loanAmountMinorUnits',
+          'requestedTermMonths',
+          'netMonthlyIncomeMinorUnits',
+          'monthlyExpensesMinorUnits',
+          'existingMonthlyDebtMinorUnits'
+        ])
+        && specs.grossIncomeMinorUnits is int
+        && specs.grossIncomeMinorUnits >= 0
+        && specs.existingDebtMinorUnits is int
+        && specs.existingDebtMinorUnits >= 0
+        && specs.depositMinorUnits is int
+        && specs.depositMinorUnits >= 0
+        && specs.loanAmountMinorUnits is int
+        && specs.loanAmountMinorUnits > 0
+        && specs.requestedTermMonths is int
+        && specs.requestedTermMonths >= 12
+        && specs.requestedTermMonths <= 480
+        && specs.netMonthlyIncomeMinorUnits is int
+        && specs.netMonthlyIncomeMinorUnits > 0
+        && specs.monthlyExpensesMinorUnits is int
+        && specs.monthlyExpensesMinorUnits >= 0
+        && specs.existingMonthlyDebtMinorUnits is int
+        && specs.existingMonthlyDebtMinorUnits >= 0
+        && specs.existingDebtMinorUnits == specs.existingMonthlyDebtMinorUnits;
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId) || hasRole('underwriter');
       allow list: if hasRole('underwriter');
@@ -48,8 +90,10 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.borrowerId is string
         && request.resource.data.borrowerId.size() > 0
-        && request.resource.data.financialSpecs is map
+        && validFinancialSpecs(request.resource.data.financialSpecs)
         && request.resource.data.propertySpecs is map
+        && request.resource.data.propertySpecs.askingPriceMinorUnits is int
+        && request.resource.data.propertySpecs.askingPriceMinorUnits > 0
         && request.resource.data.keys().hasOnly([
           'applicationId',
           'borrowerId',
@@ -83,6 +127,9 @@ service cloud.firestore {
           && resource.data.status == 'APPLIED'
           && request.resource.data.status == resource.data.status
           && request.resource.data.borrowerId == resource.data.borrowerId
+          && validFinancialSpecs(request.resource.data.financialSpecs)
+          && request.resource.data.propertySpecs.askingPriceMinorUnits is int
+          && request.resource.data.propertySpecs.askingPriceMinorUnits > 0
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['financialSpecs', 'propertySpecs', 'borrowerName', 'updatedAt'])
       ) || (
@@ -91,6 +138,9 @@ service cloud.firestore {
           && resource.data.status == 'APPLIED'
           && request.resource.data.status == resource.data.status
           && request.resource.data.brokerId == resource.data.brokerId
+          && validFinancialSpecs(request.resource.data.financialSpecs)
+          && request.resource.data.propertySpecs.askingPriceMinorUnits is int
+          && request.resource.data.propertySpecs.askingPriceMinorUnits > 0
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['financialSpecs', 'propertySpecs', 'borrowerName', 'updatedAt'])
       );

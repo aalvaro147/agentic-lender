@@ -66,6 +66,12 @@ APR is in basis points (`350` means 3.50%), and loan terms are months.
 2. Create `applications/{applicationId}` with `status: "APPLIED"`,
    `borrowerId` equal to the authenticated UID, the agreed `financialSpecs` and
    `propertySpecs`, and Firestore server timestamps.
+   Include `loanAmountMinorUnits`, `requestedTermMonths` (12–480),
+   `netMonthlyIncomeMinorUnits`, `monthlyExpensesMinorUnits`, and
+   `existingMonthlyDebtMinorUnits` in `financialSpecs`. Collect net monthly
+   income and monthly expenses explicitly; do not calculate them from annual
+   gross income or default missing expenses to zero. Set the monthly debt field
+   equal to `existingDebtMinorUnits`.
 3. Use the Firestore client SDK only for documents and fields allowed by the
    Security Rules. A borrower may edit financial/property inputs while the
    application is `APPLIED`; clients cannot set AI, approval, rejection, or
@@ -110,8 +116,17 @@ Core API's exact CORS allow-list.
 1. Run the AI service as trusted backend code with a Firebase Admin credential;
    never ship that credential to AL-Mobile or AL-Web.
 2. Read applications in `APPLIED` and use the agreed `financialSpecs` and
-   `propertySpecs` as inputs. Treat missing or invalid required inputs as an
+   `propertySpecs` as inputs. Core requires the AI financial fields:
+   `loanAmountMinorUnits`, `requestedTermMonths` (12–480),
+   `netMonthlyIncomeMinorUnits`, `monthlyExpensesMinorUnits`, and
+   `existingMonthlyDebtMinorUnits`. Net income is after tax and must not be
+   inferred from annual `grossIncomeMinorUnits`; monthly expenses must be
+   supplied, not defaulted to zero. `existingMonthlyDebtMinorUnits` mirrors
+   Core's `existingDebtMinorUnits`. Treat missing or invalid inputs as an
    assessment error, not as zero-valued data.
+   Before enabling AI processing, backfill existing `APPLIED` documents using
+   verified borrower data; never estimate net income from gross income or
+   silently fill absent expenses.
 3. Write the completed result under `aiAssessment`. At minimum, include
    `recommendation` (`APPROVE`, `CONDITIONALLY_APPROVE`, or `DECLINE`) and
    `createdAt`; provide valuation, affordability, credit memo, and model
@@ -170,6 +185,13 @@ Before calling a module integrated, walk through this shared smoke-test:
    rejection endpoint and does not mint a token.
 7. Invalid tokens, roles, input fields, and invalid state transitions produce
    visible errors and do not appear as successful decisions.
+
+For affordability, DTI is `(new monthly repayment + existing monthly debt
+repayments) / net monthly income`. For WEB-38, a stress scenario is
+“unaffordable under shock” when its AI-provided
+`stressTests[].disposableSurplusMinorUnits` is negative; zero is break-even.
+Use the surplus for the selected shock scenario rather than recomputing it from
+annual gross income.
 
 Run the relevant module tests as well as the Core tests (`npm test` and
 `pytest` from `al-core-ledger`). A local contract/API test does not by itself

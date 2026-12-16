@@ -30,21 +30,36 @@ Collection: `applications/{applicationId}`. See
   name without read access to `users/{borrowerId}`.
 * `status` moves through `APPLIED` → `AI_DELIBERATED` → `UNDERWRITER_APPROVED`
   → `FUNDED` → `CLOSED`, or to `REJECTED`.
-* `financialSpecs` amounts are integer minor units, and terms are in months:
-  `grossIncomeMinorUnits` is **annual** gross income, `existingDebtMinorUnits`
-  is **monthly** existing debt repayments, and loan principal is derived as
-  `askingPriceMinorUnits - depositMinorUnits` (or taken from optional
-  `financialSpecs.loanAmountMinorUnits` when explicitly stored).
+* `financialSpecs` amounts are integer minor units, and terms are in months.
+  Every new `APPLIED` application must include `loanAmountMinorUnits`,
+  `requestedTermMonths` (12–480), `netMonthlyIncomeMinorUnits`,
+  `monthlyExpensesMinorUnits`, and `existingMonthlyDebtMinorUnits`, as required
+  by AL-AI. Supply verified net monthly income and expenses directly; never
+  derive net income from annual gross income or default expenses to zero.
+  `grossIncomeMinorUnits` remains annual gross income for Core reporting.
+  `existingDebtMinorUnits` and `existingMonthlyDebtMinorUnits` both represent
+  monthly debt repayments and must match. `loanAmountMinorUnits` is the explicit
+  requested principal; Core no longer relies on AI deriving it from the asking
+  price and deposit.
+  Existing `APPLIED` documents must be backfilled with verified missing inputs
+  before AI processing is enabled; do not infer net income from gross income or
+  substitute zero for missing expenses.
 * `propertySpecs.berRating` is a recognized Irish BER (`A1` … `G`) or
   `UNKNOWN`.
 * `aiAssessment` contains the AI recommendation, valuation and affordability
   outputs. The AI service sets `status` to `AI_DELIBERATED` only after writing
   the completed assessment.
+  DTI is `(new monthly repayment + existing monthly debt repayments) / net
+  monthly income`; annual gross income is not its denominator. Under an interest
+  rate shock, an assessment is unaffordable for that scenario when the
+  corresponding `aiAssessment.affordability.stressTests[].disposableSurplusMinorUnits`
+  is negative. Zero is break-even, not a negative surplus.
 * `blockchainTx` is written by the Core API, not by a client.
 
 The JSON Schemas document the expected Firestore shape; Firestore does not
-enforce JSON Schema automatically. The deployed Firestore Security Rules enforce
-client authorization and key state-transition restrictions.
+enforce JSON Schema automatically. The deployed Firestore Security Rules also
+validate the required financial inputs for new or edited `APPLIED` documents,
+including the matching monthly-debt fields.
 
 ## Authentication
 

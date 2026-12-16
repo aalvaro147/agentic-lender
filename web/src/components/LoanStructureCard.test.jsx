@@ -27,11 +27,11 @@ describe('LoanStructureCard', () => {
     expect(screen.getByText('€1,536')).toBeInTheDocument()
   })
 
-  it('labels the rate as the AI indicative rate and the loan amount as provisional (D11, Q1)', () => {
+  it('labels the rate as AI-indicative and the loan amount as the requested principal', () => {
     render(<LoanStructureCard loanStructure={ASSESSED} />)
 
     expect(screen.getByText('Indicative rate (AI)')).toBeInTheDocument()
-    expect(screen.getByText(/purchase price minus deposit \(provisional\)/)).toBeInTheDocument()
+    expect(screen.getByText(/requested principal from the application/)).toBeInTheDocument()
   })
 
   it('shows a dash for the rate and repayment before the AI has run', () => {

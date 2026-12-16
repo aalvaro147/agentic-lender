@@ -203,10 +203,9 @@ export function PipelinePage() {
         </>
       )}
 
-      {/* TEMP(Q1-LOAN): update this note when the loan-amount field is agreed */}
       <p className="text-xs text-muted">
-        LTV, LTI, DTI and risk come from the AI assessment and show “—” until the AI has run. Loan =
-        asking price - deposit (provisional, pending the group data contract).
+        LTV, LTI, DTI and risk come from the AI assessment and show “—” until the AI has run. Loan
+        amount is the requested principal from the application.
       </p>
     </div>
   )

@@ -116,7 +116,7 @@ export function toLoanFile(doc, usersById = {}) {
     loanStructure: {
       purchasePriceMinorUnits: spec.askingPriceMinorUnits ?? null,
       depositMinorUnits: finance.depositMinorUnits ?? null,
-      loanAmountMinorUnits: row.loanAmountMinorUnits, // TEMP(Q1-LOAN): see toLoanAmount()
+      loanAmountMinorUnits: row.loanAmountMinorUnits,
       termMonths: finance.requestedTermMonths ?? null,
       // TEMP(AI-FIELDS): names from the AI engine mock-0.2; aprBps already includes
       // any BER discount (D11)

@@ -163,6 +163,10 @@
       "grossIncomeMinorUnits": 11800000,
       "existingDebtMinorUnits": 40000,
       "depositMinorUnits": 5250000,
+      "loanAmountMinorUnits": 47250000,
+      "netMonthlyIncomeMinorUnits": 740000,
+      "monthlyExpensesMinorUnits": 230000,
+      "existingMonthlyDebtMinorUnits": 40000,
       "requestedTermMonths": 360
     },
     "propertySpecs": {
@@ -425,6 +429,10 @@
       "grossIncomeMinorUnits": 6800000,
       "existingDebtMinorUnits": 20000,
       "depositMinorUnits": 2830000,
+      "loanAmountMinorUnits": 25470000,
+      "netMonthlyIncomeMinorUnits": 450000,
+      "monthlyExpensesMinorUnits": 150000,
+      "existingMonthlyDebtMinorUnits": 20000,
       "requestedTermMonths": 360
     },
     "propertySpecs": {

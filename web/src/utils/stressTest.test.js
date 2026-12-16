@@ -112,7 +112,9 @@ describe('monthlyRepaymentMinorUnits (WEB-37)', () => {
     const assessed = mockApplications.filter((a) => a.aiAssessment)
     expect(assessed.length).toBeGreaterThan(0)
     for (const app of assessed) {
-      const loan = app.propertySpecs.askingPriceMinorUnits - app.financialSpecs.depositMinorUnits
+      const loan =
+        app.financialSpecs.loanAmountMinorUnits ??
+        app.propertySpecs.askingPriceMinorUnits - app.financialSpecs.depositMinorUnits
       const term = app.financialSpecs.requestedTermMonths
       const {
         aprBps,

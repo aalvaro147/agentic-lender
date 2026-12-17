@@ -1,0 +1,134 @@
+{
+  "approval-AL-2026-0147": {
+    "applicationId": "AL-2026-0147",
+    "borrowerId": "mock-borrower-0147",
+    "brokerId": "mock-broker-02",
+    "eventType": "UNDERWRITER_APPROVED",
+    "actorUid": "mock-underwriter-01",
+    "createdAt": "2026-10-09T14:10:00Z",
+    "details": {
+      "decision": "APPROVED"
+    },
+    "auditHash": "0x37ce541f766e00703c2db6285cc5a763bbdd19ef4262999bbe27a4e4f1ec4153"
+  },
+  "settlement-AL-2026-0147": {
+    "applicationId": "AL-2026-0147",
+    "borrowerId": "mock-borrower-0147",
+    "brokerId": "mock-broker-02",
+    "eventType": "LEDGER_SETTLEMENT_CONFIRMED",
+    "actorUid": "mock-underwriter-01",
+    "createdAt": "2026-10-09T14:12:00Z",
+    "details": {
+      "chainId": 31337,
+      "applicationIdHash": "0xdb5e51ad70fdf100653c9bffe5084ee81498ebdf22724ea14a402c473921d573",
+      "tokenId": "2",
+      "auditTxHash": "0x1b76851b690fddb24f3da855bbc1f460411d2a5b82d479dc50cdcc510063bf45",
+      "loanTxHash": "0xdde3359b309397a10e75ab989c950baf8d14a7b6365d6d9a2906e8edac4e71c6"
+    },
+    "auditHash": "0x37ce541f766e00703c2db6285cc5a763bbdd19ef4262999bbe27a4e4f1ec4153"
+  },
+  "approval-AL-2026-0145": {
+    "applicationId": "AL-2026-0145",
+    "borrowerId": "mock-borrower-0145",
+    "brokerId": "mock-broker-01",
+    "eventType": "UNDERWRITER_APPROVED",
+    "actorUid": "mock-underwriter-01",
+    "createdAt": "2026-09-20T10:20:00Z",
+    "details": {
+      "decision": "APPROVED"
+    },
+    "auditHash": "0x6c6ae9b4c76043f84c04819f6a63760ff0dbcb84d3d603644ec824e97edeb564"
+  },
+  "settlement-AL-2026-0145": {
+    "applicationId": "AL-2026-0145",
+    "borrowerId": "mock-borrower-0145",
+    "brokerId": "mock-broker-01",
+    "eventType": "LEDGER_SETTLEMENT_CONFIRMED",
+    "actorUid": "mock-underwriter-01",
+    "createdAt": "2026-09-20T10:22:00Z",
+    "details": {
+      "chainId": 31337,
+      "applicationIdHash": "0xf58fc62f858f5dcd856193493ed570e2b4efe9ba85adebfe1f1a333273e910f0",
+      "tokenId": "4",
+      "auditTxHash": "0xb0dbb87cbed11f88e2771a105ef662f4f4e88469851426be2bfc5573d3d2ecb6",
+      "loanTxHash": "0xeaa6323adf48bd0511b737469de49bef25eb0eaf70ac1756e717df7df988024a"
+    },
+    "auditHash": "0x6c6ae9b4c76043f84c04819f6a63760ff0dbcb84d3d603644ec824e97edeb564"
+  },
+  "approval-AL-2026-0143": {
+    "applicationId": "AL-2026-0143",
+    "borrowerId": "mock-borrower-0143",
+    "brokerId": "mock-broker-03",
+    "eventType": "UNDERWRITER_APPROVED",
+    "actorUid": "mock-underwriter-01",
+    "createdAt": "2026-09-04T09:00:00Z",
+    "details": {
+      "decision": "APPROVED"
+    },
+    "auditHash": "0x110f04a6500919da20ec456aec1eb2bf79d40b2a08504c5fdd096b0287635984"
+  },
+  "settlement-AL-2026-0143": {
+    "applicationId": "AL-2026-0143",
+    "borrowerId": "mock-borrower-0143",
+    "brokerId": "mock-broker-03",
+    "eventType": "LEDGER_SETTLEMENT_CONFIRMED",
+    "actorUid": "mock-underwriter-01",
+    "createdAt": "2026-09-04T09:02:00Z",
+    "details": {
+      "chainId": 31337,
+      "applicationIdHash": "0x5d5b7c27fa7fbebcba58b43417513c2b955d58376e428dd9e49d8b9dc5daaf16",
+      "tokenId": "6",
+      "auditTxHash": "0xae02d697f59f7697e5bb18547121313d171bc562a172b6979c6935d7d1f678c2",
+      "loanTxHash": "0xca1b6a12c45a223ef74c25e01d06b1a5b1c01e7ec309a121af1891ebd809dda9"
+    },
+    "auditHash": "0x110f04a6500919da20ec456aec1eb2bf79d40b2a08504c5fdd096b0287635984"
+  },
+  "funding-AL-2026-0145": {
+    "applicationId": "AL-2026-0145",
+    "borrowerId": "mock-borrower-0145",
+    "brokerId": "mock-broker-01",
+    "eventType": "LOAN_FUNDED",
+    "actorUid": "mock-underwriter-01",
+    "createdAt": "2026-09-25T10:00:00Z",
+    "details": {
+      "disbursementReference": "SEPA-2026-00031"
+    },
+    "auditHash": "0x0823502ceb21e922655c8e18248fef6aeb89f37d0ddbd0bcf7e552088b6993cd"
+  },
+  "funding-AL-2026-0143": {
+    "applicationId": "AL-2026-0143",
+    "borrowerId": "mock-borrower-0143",
+    "brokerId": "mock-broker-03",
+    "eventType": "LOAN_FUNDED",
+    "actorUid": "mock-underwriter-01",
+    "createdAt": "2026-09-09T11:00:00Z",
+    "details": {
+      "disbursementReference": "SEPA-2026-00027"
+    },
+    "auditHash": "0x31ba1706dd6106a0d203f1bc1d0caefeb166dd4e4563646a8999a17ae276306e"
+  },
+  "closure-AL-2026-0143": {
+    "applicationId": "AL-2026-0143",
+    "borrowerId": "mock-borrower-0143",
+    "brokerId": "mock-broker-03",
+    "eventType": "LOAN_CLOSED",
+    "actorUid": "mock-underwriter-01",
+    "createdAt": "2026-11-27T15:00:00Z",
+    "details": {
+      "reason": "Loan repaid in full."
+    },
+    "auditHash": "0x3c3b50ce8d8e9936392ae4bacc89505f5ce7f35206989f5f42bee2262ee50170"
+  },
+  "rejection-AL-2026-0149": {
+    "applicationId": "AL-2026-0149",
+    "borrowerId": "mock-borrower-0149",
+    "brokerId": "mock-broker-03",
+    "eventType": "UNDERWRITER_REJECTED",
+    "actorUid": "mock-underwriter-01",
+    "createdAt": "2026-10-11T10:15:00Z",
+    "details": {
+      "reason": "Disposable surplus is negative under the +2% rate stress."
+    },
+    "auditHash": "0xb67238a6a5be84c27658d3d27c524a597f2dc1cf1d56c941bd74a848d64fd32b"
+  }
+}

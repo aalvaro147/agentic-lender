@@ -18,3 +18,19 @@ export const RISK_LABELS = {
   medium: 'Medium',
   high: 'High',
 }
+
+/* WEB-31: names of the timeline events on the loan file.
+   The event types are AL-Core's audit_logs eventType values
+   (al-core-ledger/firebase/schemas/audit_logs.schema.json); APPLICATION_SUBMITTED is
+   AL-Web's own key for the application's createdAt, which has no audit log. */
+export const APPLICATION_SUBMITTED = 'APPLICATION_SUBMITTED'
+
+export const EVENT_LABELS = {
+  [APPLICATION_SUBMITTED]: 'Application submitted',
+  AI_ASSESSMENT_CREATED: 'AI assessment completed',
+  UNDERWRITER_APPROVED: 'Approved by underwriter',
+  UNDERWRITER_REJECTED: 'Rejected by underwriter',
+  LEDGER_SETTLEMENT_CONFIRMED: 'Settlement recorded on-chain',
+  LOAN_FUNDED: 'Loan funded',
+  LOAN_CLOSED: 'Loan closed',
+}

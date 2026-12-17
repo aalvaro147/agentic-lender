@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { subscribeApplications, getApplication } from './applicationService'
+import { subscribeApplications, getApplication, getApplicationEvents } from './applicationService'
 
 // Profiles as AL-Core stores them: a broker is identified by their uid (no brokerId field)
 const orla = { uid: 'mock-underwriter-01', role: 'underwriter' }
@@ -62,5 +62,27 @@ describe('getApplication (WEB-26)', () => {
   it('returns null for another broker’s application, the same as an unknown ID (D5)', async () => {
     expect(await getApplication(ciaran, 'AL-2026-0147')).toBeNull() // Emma's client
     expect(await getApplication(ciaran, 'AL-2026-9999')).toBeNull()
+  })
+})
+
+describe('getApplicationEvents in mock mode (WEB-31)', () => {
+  it('returns only the events of the given application, oldest first', async () => {
+    const file = await getApplication(orla, 'AL-2026-0143')
+    const events = await getApplicationEvents(orla, file)
+
+    expect(events.map((e) => e.label)).toEqual([
+      'Application submitted',
+      'AI assessment completed',
+      'Approved by underwriter',
+      'Settlement recorded on-chain',
+      'Loan funded',
+      'Loan closed',
+    ])
+  })
+
+  it('returns only "Application submitted" for an application nobody has acted on', async () => {
+    const file = await getApplication(ciaran, 'AL-2026-0142')
+    const events = await getApplicationEvents(ciaran, file)
+    expect(events.map((e) => e.label)).toEqual(['Application submitted'])
   })
 })

@@ -2,7 +2,7 @@
    Sample documents follow applications.schema.json; all data is synthetic. */
 
 import { describe, expect, it } from 'vitest'
-import { toPipelineRow, toLoanFile } from './applicationMapper'
+import { toPipelineRow, toLoanFile, toTimeline } from './applicationMapper'
 
 const USERS = {
   'uid-borrower-01': { displayName: 'Aoife Murphy' },
@@ -64,6 +64,8 @@ describe('toPipelineRow', () => {
       termMonths: 360,
       aprBps: null, // this sample has no aprBps or repayment from the AI
       monthlyRepaymentMinorUnits: null,
+      disposableSurplusMinorUnits: null, // nor a surplus or stress tests (WEB-38)
+      aiStressTests: [],
       recommendation: 'CONDITIONALLY_APPROVE',
       riskTier: 'medium',
       submittedAt: '2026-10-08T09:30:00Z',
@@ -232,5 +234,163 @@ describe('Core contract resolutions (Q1, Q3)', () => {
       financialSpecs: { ...APPLIED.financialSpecs, loanAmountMinorUnits: 25500000 },
     }
     expect(toPipelineRow(withExplicitLoan).loanAmountMinorUnits).toBe(25500000)
+  })
+})
+
+describe('toTimeline (WEB-31)', () => {
+  const NAMES = { 'uid-underwriter-01': { displayName: 'Orla Hennessy' } }
+  const log = (eventType, createdAt, details = {}) => ({
+    applicationId: 'AL-2026-0143',
+    eventType,
+    actorUid: 'uid-underwriter-01',
+    createdAt,
+    details,
+  })
+  const fileOf = (status, extra = {}) => ({
+    id: 'AL-2026-0143',
+    status,
+    submittedAt: '2026-09-02T09:00:00Z',
+    aiAssessedAt: '2026-09-02T10:00:00Z',
+    ...extra,
+  })
+  const CLOSED_LOGS = [
+    log('LOAN_CLOSED', '2026-11-27T15:00:00Z'),
+    log('UNDERWRITER_APPROVED', '2026-09-04T09:00:00Z'),
+    log('LOAN_FUNDED', '2026-09-09T11:00:00Z'),
+    log('LEDGER_SETTLEMENT_CONFIRMED', '2026-09-04T09:02:00Z'),
+  ]
+  const types = (events) => events.map((e) => e.type)
+
+  it('lists the events oldest first, starting with "Application submitted"', () => {
+    const events = toTimeline(fileOf('CLOSED'), CLOSED_LOGS, NAMES, 'underwriter')
+
+    expect(types(events)).toEqual([
+      'APPLICATION_SUBMITTED',
+      'AI_ASSESSMENT_CREATED',
+      'UNDERWRITER_APPROVED',
+      'LEDGER_SETTLEMENT_CONFIRMED',
+      'LOAN_FUNDED',
+      'LOAN_CLOSED',
+    ])
+    expect(events[0]).toMatchObject({
+      label: 'Application submitted',
+      at: '2026-09-02T09:00:00Z',
+      actor: null,
+    })
+  })
+
+  it('uses the AI createdAt until the AI writes its own event (TEMP(AI-AUDIT))', () => {
+    const fallback = toTimeline(fileOf('AI_DELIBERATED'), [], NAMES, 'underwriter')
+    expect(fallback[1]).toMatchObject({
+      type: 'AI_ASSESSMENT_CREATED',
+      at: '2026-09-02T10:00:00Z',
+      actor: 'AI engine',
+    })
+
+    const withLog = toTimeline(
+      fileOf('AI_DELIBERATED'),
+      [log('AI_ASSESSMENT_CREATED', '2026-09-02T10:05:00Z')],
+      NAMES,
+      'underwriter',
+    )
+    expect(withLog.filter((e) => e.type === 'AI_ASSESSMENT_CREATED')).toHaveLength(1)
+    expect(withLog[1]).toMatchObject({ at: '2026-09-02T10:05:00Z', actor: 'AI engine' })
+  })
+
+  it('shows Funded and Closed without a date when AL-Core has no event for them', () => {
+    const approvalOnly = [log('UNDERWRITER_APPROVED', '2026-09-04T09:00:00Z')]
+    const events = toTimeline(fileOf('CLOSED'), approvalOnly, NAMES, 'underwriter')
+
+    expect(events.slice(-2)).toEqual([
+      expect.objectContaining({ type: 'LOAN_FUNDED', at: null, actor: null }),
+      expect.objectContaining({ type: 'LOAN_CLOSED', at: null, actor: null }),
+    ])
+    expect(types(toTimeline(fileOf('FUNDED'), approvalOnly, NAMES, 'underwriter'))).toContain(
+      'LOAN_FUNDED',
+    )
+    expect(types(toTimeline(fileOf('FUNDED'), approvalOnly, NAMES, 'underwriter'))).not.toContain(
+      'LOAN_CLOSED',
+    )
+  })
+
+  it('shows the rejection reason to an underwriter only', () => {
+    const rejection = [
+      log('UNDERWRITER_REJECTED', '2026-10-11T10:15:00Z', { reason: 'Low surplus' }),
+    ]
+
+    const forOrla = toTimeline(fileOf('REJECTED'), rejection, NAMES, 'underwriter')
+    expect(forOrla.at(-1)).toMatchObject({
+      label: 'Rejected by underwriter',
+      reason: 'Low surplus',
+    })
+
+    const forBroker = toTimeline(fileOf('REJECTED'), rejection, NAMES, 'broker')
+    expect(forBroker.at(-1)).toMatchObject({ label: 'Rejected by underwriter', reason: null })
+  })
+
+  it('shows the underwriter\u2019s name to an underwriter and "Underwriter" to a broker (Q3)', () => {
+    const approval = [log('UNDERWRITER_APPROVED', '2026-09-04T09:00:00Z')]
+
+    expect(
+      toTimeline(fileOf('UNDERWRITER_APPROVED'), approval, NAMES, 'underwriter').at(-1).actor,
+    ).toBe('Orla Hennessy')
+    expect(toTimeline(fileOf('UNDERWRITER_APPROVED'), approval, NAMES, 'broker').at(-1).actor).toBe(
+      'Underwriter',
+    )
+    // an underwriter whose profile cannot be read
+    expect(
+      toTimeline(fileOf('UNDERWRITER_APPROVED'), approval, {}, 'underwriter').at(-1).actor,
+    ).toBe('Underwriter')
+  })
+
+  it('reads Firestore Timestamps and ignores event types AL-Web does not know', () => {
+    const timestamp = { toDate: () => new Date('2026-09-04T09:00:00Z') }
+    const events = toTimeline(
+      fileOf('UNDERWRITER_APPROVED', { aiAssessedAt: null }),
+      [log('UNDERWRITER_APPROVED', timestamp), log('SOMETHING_NEW', '2026-09-05T09:00:00Z')],
+      NAMES,
+      'underwriter',
+    )
+
+    expect(types(events)).toEqual(['APPLICATION_SUBMITTED', 'UNDERWRITER_APPROVED'])
+    expect(events[1].at).toBe('2026-09-04T09:00:00.000Z')
+  })
+
+  it('returns an empty list when nothing is recorded', () => {
+    expect(toTimeline(fileOf('APPLIED', { submittedAt: null, aiAssessedAt: null }))).toEqual([])
+  })
+})
+
+describe('toLoanFile aiAssessedAt (WEB-31)', () => {
+  it('keeps the AI createdAt, or null before the AI has run', () => {
+    expect(toLoanFile(DELIBERATED, USERS).aiAssessedAt).toBe('2026-10-08T10:00:00Z')
+    expect(toLoanFile(APPLIED, USERS).aiAssessedAt).toBeNull()
+  })
+})
+
+describe('toPipelineRow AI stress results (WEB-38)', () => {
+  it('keeps the AI surplus now and per stress test, and nothing before the AI has run', () => {
+    const withStress = {
+      ...DELIBERATED,
+      aiAssessment: {
+        ...DELIBERATED.aiAssessment,
+        affordability: {
+          disposableSurplusMinorUnits: 34613,
+          stressTests: [
+            { rateIncreaseBps: 100, aprBps: 450, disposableSurplusMinorUnits: 11672 },
+            { rateIncreaseBps: 200, aprBps: 550, disposableSurplusMinorUnits: -12647 },
+          ],
+        },
+      },
+    }
+    const row = toPipelineRow(withStress)
+
+    expect(row.disposableSurplusMinorUnits).toBe(34613)
+    expect(row.aiStressTests).toEqual([
+      { rateIncreaseBps: 100, disposableSurplusMinorUnits: 11672 },
+      { rateIncreaseBps: 200, disposableSurplusMinorUnits: -12647 },
+    ])
+    expect(toPipelineRow(APPLIED).aiStressTests).toEqual([])
+    expect(toPipelineRow(APPLIED).disposableSurplusMinorUnits).toBeNull()
   })
 })

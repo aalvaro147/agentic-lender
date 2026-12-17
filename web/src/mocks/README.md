@@ -25,8 +25,32 @@ inputs required by AL-AI.
   mock outputs, not assessments of the newly explicit `APPLIED` input fields.
   The `APPLIED` examples' net income and expenses are synthetic values supplied
   directly for mock use; they are not derived from annual gross income.
+- **WEB-38 demo case:** AL-2026-0144's AI disposable surplus (now and in its three
+  `stressTests`) was lowered by EUR 3,850 a month, as if its monthly expenses were
+  that much higher, so one application becomes unaffordable: surplus EUR 116.72 at
+  +100 bps, -EUR 126.47 at +200 bps and -EUR 382.30 at +300 bps. Its credit memo
+  text was updated to match. Repayments, DTI and the other figures are unchanged.
 - Hashes, token IDs and block numbers in `underwriterApproval`, `underwriterDecision`
   and `blockchainTx` are made-up SHA-256 values, not real transactions.
+
+  ## auditLogs.json
+
+Ten documents in the AL-Core shape of `audit_logs/{logId}`
+(`al-core-ledger/firebase/schemas/audit_logs.schema.json`), keyed by the document IDs
+the Core API uses (`approval-`, `settlement-`, `rejection-`, `funding-` and
+`closure-{applicationId}`). Used by the loan file timeline (WEB-31).
+
+| Application  | Events                                                |
+| ------------ | ----------------------------------------------------- |
+| AL-2026-0147 | `UNDERWRITER_APPROVED`, `LEDGER_SETTLEMENT_CONFIRMED` |
+| AL-2026-0145 | as above, plus `LOAN_FUNDED`                          |
+| AL-2026-0143 | as above, plus `LOAN_FUNDED` and `LOAN_CLOSED`        |
+| AL-2026-0149 | `UNDERWRITER_REJECTED` (with a reason)                |
+
+- Approval, rejection and settlement events reuse the hashes, dates and chain values of
+  the matching application; funding and closure hashes are made-up SHA-256 values.
+- There is no `AI_ASSESSMENT_CREATED` event: the AI engine does not write one yet
+  (`TEMP(AI-AUDIT)`), so the timeline uses `aiAssessment.createdAt`.
 
 ## users.json
 

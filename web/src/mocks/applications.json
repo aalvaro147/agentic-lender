@@ -299,26 +299,26 @@
         "aprBps": 350,
         "monthlyRepaymentMinorUnits": 178720,
         "dtiBps": 3626,
-        "disposableSurplusMinorUnits": 419613,
+        "disposableSurplusMinorUnits": 34613,
         "loanToIncomeMultiple": 5.04,
         "stressTests": [
           {
             "rateIncreaseBps": 100,
             "aprBps": 450,
             "monthlyRepaymentMinorUnits": 201661,
-            "disposableSurplusMinorUnits": 396672
+            "disposableSurplusMinorUnits": 11672
           },
           {
             "rateIncreaseBps": 200,
             "aprBps": 550,
             "monthlyRepaymentMinorUnits": 225980,
-            "disposableSurplusMinorUnits": 372353
+            "disposableSurplusMinorUnits": -12647
           },
           {
             "rateIncreaseBps": 300,
             "aprBps": 650,
             "monthlyRepaymentMinorUnits": 251563,
-            "disposableSurplusMinorUnits": 346770
+            "disposableSurplusMinorUnits": -38230
           }
         ],
         "assumptions": [
@@ -329,7 +329,7 @@
           "Borrowing cap and LTV limits are placeholders, not regulatory rules."
         ]
       },
-      "creditMemo": "MOCK credit memo. Qualitative assessment for human underwriter review. Recommendation: DECLINE (loan-to-income 5.04x above placeholder cap; LTV above placeholder maximum). Loan EUR 398,000.00 over 360 months at 3.50% APR; repayment EUR 1,787.20/month; LTV 97.69%; DTI 36.26%; disposable surplus EUR 4,196.13/month.",
+      "creditMemo": "MOCK credit memo. Qualitative assessment for human underwriter review. Recommendation: DECLINE (loan-to-income 5.04x above placeholder cap; LTV above placeholder maximum). Loan EUR 398,000.00 over 360 months at 3.50% APR; repayment EUR 1,787.20/month; LTV 97.69%; DTI 36.26%; disposable surplus EUR 346.13/month.",
       "warnings": ["MOCK OUTPUT: not a real valuation or lending decision."]
     },
     "createdAt": "2026-10-03T16:45:00Z",

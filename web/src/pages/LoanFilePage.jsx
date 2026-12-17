@@ -1,7 +1,8 @@
 /* Loan file: one application in detail (mock-up screen 03).
    Stories: WEB-26 (open from the pipeline; unknown ID → "not found"),
    WEB-30 (property specification), WEB-27 (collateral), WEB-29 (loan structure),
-   WEB-15 (brokers cannot open other brokers' files), WEB-36 (link to the AI audit console).
+   WEB-15 (brokers cannot open other brokers' files), WEB-36 (link to the AI audit console),
+   WEB-31 (timeline of status changes).
    Decisions: D5 (another broker's file looks exactly like an unknown ID),
    D7 (labelled placeholders for sections built in later stories). */
 
@@ -14,6 +15,8 @@ import { KeyFigure, PropertyCard, SectionPlaceholder } from '../components/LoanF
 import { EMPTY, formatBps, formatCents, formatDate, formatMultiple } from '../utils/format'
 import { CollateralCard } from '../components/CollateralCard'
 import { LoanStructureCard } from '../components/LoanStructureCard'
+import { StatusTimeline } from '../components/StatusTimeline'
+import { useApplicationEvents } from '../hooks/useApplicationEvents'
 
 const WAITING_FOR_AI = 'Waiting for AI assessment'
 
@@ -23,6 +26,9 @@ export function LoanFilePage() {
   const isBroker = role === ROLES.BROKER
   const pipelineLabel = isBroker ? 'My clients' : 'Pipeline'
   const { loading, file: loadedFile, error } = useApplication(id)
+
+  // WEB-31: loaded only once the file itself is shown (null file -> nothing requested)
+  const timeline = useApplicationEvents(loadedFile)
 
   /* ----------------------- RENDER ----------------------- */
 
@@ -148,10 +154,10 @@ export function LoanFilePage() {
         <div className="flex flex-col gap-6">
           <PropertyCard property={file.property} />
           <LoanStructureCard loanStructure={file.loanStructure} />
-          <SectionPlaceholder
-            title="Lifecycle"
-            story="WEB-31"
-            description="Each status change with its date, from application to closure."
+          <StatusTimeline
+            loading={timeline.loading}
+            events={timeline.events}
+            error={timeline.error}
           />
         </div>
       </div>

@@ -2,18 +2,20 @@
     Both modes return rows built by toPipelineRow(), so the UI never sees raw documents.
     Stories: WEB-09 (mock/live switch), WEB-15 (brokers see only their own clients),
     WEB-08 (AL-Core document shape), WEB-26 (one application for the loan file),
-    WEB-24 (real-time pipeline: subscribeApplications) */
+    WEB-24 (real-time pipeline: subscribeApplications),
+    WEB-31 (timeline: getApplicationEvents) */
 
 import { collection, doc, getDoc, getDocs, onSnapshot, query, where } from 'firebase/firestore'
 import { USE_MOCKS } from './config'
 import { db } from './firebase'
-import { toLoanFile, toPipelineRow } from './applicationMapper'
+import { toLoanFile, toPipelineRow, toTimeline } from './applicationMapper'
 import { ROLES } from '../auth/roles'
 // TEMP(AI-MOCK): mocks follow applications.schema.json; their aiAssessment was generated
 // by the AI engine mock-0.2 from translated inputs (see src/mocks/README.md).
 // Regenerate when the AI engine is aligned with the AL-Core schema.
 import mockApplications from '../mocks/applications.json'
 import mockUsers from '../mocks/users.json'
+import mockAuditLogs from '../mocks/auditLogs.json'
 
 // TEMP(Q3-NAMES): mock mode lets every role see names, as if Q3 were already solved.
 // Live mode below follows the current Security Rules.
@@ -119,4 +121,22 @@ export async function getApplication(profile, applicationId) {
     if (error.code === 'permission-denied') return null
     throw error
   }
+}
+
+// WEB-31: the timeline of one application, oldest first (built by toTimeline()).
+// `file` is the loan file getApplication() returned, so this is only ever called for an
+// application the user may open (WEB-26 / D5). Events come from AL-Core's audit_logs.
+export async function getApplicationEvents(profile, file) {
+  if (USE_MOCKS) {
+    // mockAuditLogs is keyed by document ID, like audit_logs/{logId}
+    const logs = Object.values(mockAuditLogs).filter((log) => log.applicationId === file.id)
+    return toTimeline(file, logs, mockUsersById, profile.role)
+  }
+
+  const [snapshot, usersById] = await Promise.all([
+    getDocs(query(collection(db, 'audit_logs'), where('applicationId', '==', file.id))),
+    getReadableUsers(profile),
+  ])
+  const logs = snapshot.docs.map((d) => d.data())
+  return toTimeline(file, logs, usersById, profile.role)
 }

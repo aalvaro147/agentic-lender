@@ -1,4 +1,4 @@
-/* WEB-26 / WEB-30: loan file page */
+/* WEB-26 / WEB-30 / WEB-31: loan file page */
 
 import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
@@ -54,13 +54,9 @@ describe('LoanFilePage', () => {
     openAs(orla, 'AL-2026-0148')
     await screen.findByRole('heading', { name: 'Aoife Murphy' })
 
-    for (const [title, story] of [
-      ['Debt-to-income breakdown', 'WEB-28'],
-      ['Lifecycle', 'WEB-31'],
-    ]) {
-      const section = screen.getByRole('region', { name: title })
-      expect(within(section).getByText(`Coming in ${story}`)).toBeInTheDocument()
-    }
+    const section = screen.getByRole('region', { name: 'Debt-to-income breakdown' })
+    expect(within(section).getByText('Coming in WEB-28')).toBeInTheDocument()
+    expect(screen.queryByText('Coming in WEB-31')).not.toBeInTheDocument()
   })
 
   it('shows "—" and "Waiting for AI assessment" before the AI has run (D2)', async () => {
@@ -127,5 +123,56 @@ describe('LoanFilePage', () => {
       'href',
       '/applications/AL-2026-0148/audit',
     )
+  })
+})
+
+describe('LoanFilePage timeline (WEB-31)', () => {
+  // The text of each timeline event, oldest first
+  async function timelineOf() {
+    const timeline = await screen.findByRole('region', { name: 'Timeline' })
+    const list = await within(timeline).findByRole('list')
+    return within(list)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent)
+  }
+
+  it('shows every event of a closed loan to an underwriter, with names', async () => {
+    openAs(orla, 'AL-2026-0143')
+    const items = await timelineOf()
+
+    expect(items).toHaveLength(6)
+    expect(items[0]).toBe('Application submitted02 Sept 2026, 10:00 \u00B7 \u2014')
+    expect(items[1]).toContain('AI assessment completed')
+    expect(items[1]).toContain('AI engine')
+    expect(items[2]).toContain('Approved by underwriter')
+    expect(items[2]).toContain('Orla Hennessy')
+    expect(items[4]).toContain('Loan funded')
+    expect(items[5]).toBe('Loan closed27 Nov 2026, 15:00 \u00B7 Orla Hennessy')
+  })
+
+  it('shows the rejection reason to an underwriter', async () => {
+    openAs(orla, 'AL-2026-0149')
+    const items = await timelineOf()
+
+    expect(items.at(-1)).toContain('Rejected by underwriter')
+    expect(items.at(-1)).toContain('Reason: Disposable surplus is negative')
+  })
+
+  it('shows a broker "Underwriter" instead of names, and no rejection reason', async () => {
+    openAs(ciaran, 'AL-2026-0145') // Ciaran's funded client
+    const items = await timelineOf()
+
+    expect(items.at(-1)).toContain('Loan funded')
+    expect(items.join(' ')).toContain('Underwriter')
+    expect(items.join(' ')).not.toContain('Orla Hennessy')
+    expect(screen.queryByText(/^Reason:/)).not.toBeInTheDocument()
+  })
+
+  it('shows only "Application submitted" before anyone has acted', async () => {
+    openAs(orla, 'AL-2026-0146')
+    const items = await timelineOf()
+
+    expect(items).toHaveLength(1)
+    expect(items[0]).toContain('Application submitted')
   })
 })

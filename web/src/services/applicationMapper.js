@@ -6,6 +6,8 @@
    Units stay as AL-Core stores them (cents, basis points); converting them for
    display is the formatters' job (utils/format.js).
    Missing values become null (shown as "—"), never 0. */
+import { ROLES } from '../auth/roles'
+import { APPLICATION_SUBMITTED, EVENT_LABELS } from '../utils/statuses'
 
 // TEMP(Q4-RISK): AL-Core and the AI engine have no risk tier yet (decision D3).
 // Until the AI returns one, the tier is derived from the AI recommendation.
@@ -124,6 +126,9 @@ export function toLoanFile(doc, usersById = {}) {
       monthlyRepaymentMinorUnits: ai?.affordability?.monthlyRepaymentMinorUnits ?? null,
     },
 
+    // WEB-31: when the AI finished, for the timeline until the AI writes an audit log
+    aiAssessedAt: toIsoString(ai?.createdAt),
+
     // WEB-36: the AI's credit memorandum for the audit console (null until the AI has run)
     creditMemo: ai?.creditMemo
       ? {
@@ -134,4 +139,88 @@ export function toLoanFile(doc, usersById = {}) {
         }
       : null,
   }
+}
+
+/* ----------------------- TIMELINE (WEB-31) ----------------------- */
+
+// Lifecycle order of the events. It is also their time order, because AL-Core only
+// allows each step after the one before it; the time decides between equal steps.
+const EVENT_ORDER = [
+  APPLICATION_SUBMITTED,
+  'AI_ASSESSMENT_CREATED',
+  'UNDERWRITER_APPROVED',
+  'UNDERWRITER_REJECTED',
+  'LEDGER_SETTLEMENT_CONFIRMED',
+  'LOAN_FUNDED',
+  'LOAN_CLOSED',
+]
+
+const AI_ENGINE = 'AI engine'
+const UNDERWRITER = 'Underwriter'
+
+// Every AL-Core audit log is written by an underwriter. Q3: a broker cannot read other
+// users' profiles, so a broker sees "Underwriter" and an underwriter sees the name.
+function actorOf(log, usersById, isUnderwriter) {
+  if (log.eventType === 'AI_ASSESSMENT_CREATED') return AI_ENGINE
+  if (!isUnderwriter) return UNDERWRITER
+  return displayNameOf(log.actorUid, usersById) ?? UNDERWRITER
+}
+
+const event = (type, at, actor, reason = null) => ({
+  type,
+  label: EVENT_LABELS[type],
+  at, // ISO date-time, or null when AL-Core has not recorded it
+  actor, // null when AL-Core does not record who did it
+  reason, // rejection reason, underwriters only
+})
+
+const rankOf = (type) => EVENT_ORDER.indexOf(type)
+const byLifecycle = (a, b) =>
+  rankOf(a.type) - rankOf(b.type) || (a.at ?? '').localeCompare(b.at ?? '')
+
+/**
+ * WEB-31: the loan file's timeline, oldest first.
+ * @param {object} file       a loan file from toLoanFile()
+ * @param {object[]} auditLogs AL-Core audit_logs documents of this application
+ * @param {object} usersById  { [uid]: { displayName } }, the profiles the user may read
+ * @param {string} role       the signed-in user's role
+ */
+export function toTimeline(file, auditLogs = [], usersById = {}, role) {
+  const isUnderwriter = role === ROLES.UNDERWRITER
+  // AL-Core does not record who created the application, so it has no actor
+  const events = file.submittedAt ? [event(APPLICATION_SUBMITTED, file.submittedAt, null)] : []
+
+  for (const log of auditLogs) {
+    if (!EVENT_LABELS[log.eventType]) continue // an event type AL-Web does not know yet
+    const reason =
+      isUnderwriter && log.eventType === 'UNDERWRITER_REJECTED'
+        ? (log.details?.reason ?? null)
+        : null
+    events.push(
+      event(
+        log.eventType,
+        toIsoString(log.createdAt),
+        actorOf(log, usersById, isUnderwriter),
+        reason,
+      ),
+    )
+  }
+
+  const has = (type) => events.some((e) => e.type === type)
+
+  // TEMP(AI-AUDIT): the AI engine does not write an AI_ASSESSMENT_CREATED audit log yet,
+  // so the AI's own createdAt is used. Remove when the AI writes the event.
+  if (file.aiAssessedAt && !has('AI_ASSESSMENT_CREATED')) {
+    events.push(event('AI_ASSESSMENT_CREATED', file.aiAssessedAt, AI_ENGINE))
+  }
+
+  // A FUNDED or CLOSED loan without its event shows "Date not recorded", never a guess
+  if (['FUNDED', 'CLOSED'].includes(file.status) && !has('LOAN_FUNDED')) {
+    events.push(event('LOAN_FUNDED', null, null))
+  }
+  if (file.status === 'CLOSED' && !has('LOAN_CLOSED')) {
+    events.push(event('LOAN_CLOSED', null, null))
+  }
+
+  return events.sort(byLifecycle)
 }

@@ -70,15 +70,18 @@ allowed.
 | `createdAt`           | string         | date-time                                                   |
 | `updatedAt`           | string         | date-time, optional                                         |
 
-**`financialSpecs`** (integers ≥ 0; `loanAmountMinorUnits` optional, ≥ 1)
+**`financialSpecs`** (integer minor units; all listed fields required for new `APPLIED` applications)
 
-| Field                    | Notes                                                                    |
-| ------------------------ | ------------------------------------------------------------------------ |
-| `grossIncomeMinorUnits`  | **annual** gross borrower income                                         |
-| `existingDebtMinorUnits` | **monthly** existing debt repayments                                     |
-| `depositMinorUnits`      |                                                                          |
-| `loanAmountMinorUnits`   | optional explicit principal; when omitted, `askingPrice - deposit`       |
-| `requestedTermMonths`    | 1 to 600                                                                 |
+| Field                              | Notes                                                                  |
+| ---------------------------------- | ---------------------------------------------------------------------- |
+| `grossIncomeMinorUnits`            | **annual** gross borrower income; retained for Core reporting, not AI DTI |
+| `existingDebtMinorUnits`           | **monthly** existing debt repayments; equals `existingMonthlyDebtMinorUnits` |
+| `depositMinorUnits`                | non-negative                                                          |
+| `loanAmountMinorUnits`             | explicit positive requested principal; required by AI                 |
+| `requestedTermMonths`              | 12 to 480 for AI assessment                                            |
+| `netMonthlyIncomeMinorUnits`       | positive **after-tax monthly** income; supplied directly, not derived from annual gross |
+| `monthlyExpensesMinorUnits`        | non-negative monthly expenses, excluding existing debt repayments     |
+| `existingMonthlyDebtMinorUnits`    | non-negative monthly debt repayments; equals `existingDebtMinorUnits` |
 
 **`propertySpecs`**
 
@@ -139,8 +142,12 @@ are open objects. The fields AL-Web reads come from the AI engine's output (vers
 | `affordability.stressTests[]`                         | AI      | +100/+200/+300 bps results (E5 stress test)                                   |
 | `affordability.assumptions[]`, `isMock`, `warnings[]` | AI      | shown as notes on the AI screens                                              |
 
-Engine definitions (mock-0.2): LTV uses the lower of asking price and valuation;
-DTI = (new repayment + existing debt) ÷ net monthly income.
+Engine definitions: LTV uses the lower of asking price and valuation;
+DTI = (new monthly repayment + existing monthly debt repayments) ÷ net monthly
+income. Under a rate shock, WEB-38 defines “unaffordable” as a negative
+`disposableSurplusMinorUnits` in that shock's AI `stressTests` entry; zero
+surplus is break-even. AL-Web uses the AI result rather than recalculating it
+from annual gross income.
 
 ## 6. AL-Web pipeline row (`services/applicationMapper.js`)
 
@@ -155,7 +162,7 @@ stored; formatting happens only in `utils/format.js`.
 | `brokerId`             | `brokerId`                                          | `null`      |
 | `brokerName`           | `users/{brokerId}.displayName` (`TEMP(Q3-NAMES)`)   | `null`      |
 | `location`             | `"Co. " + propertySpecs.county`                     | `null`      |
-| `loanAmountMinorUnits` | asking price − deposit (`TEMP(Q1-LOAN)`)            | `null`      |
+| `loanAmountMinorUnits` | explicit requested principal; legacy fallback is asking price − deposit | `null`      |
 | `ltvBps`               | `aiAssessment.valuation.ltvBps`                     | `null` (D2) |
 | `dtiBps`, `lti`        | `aiAssessment.affordability.*` (`TEMP(AI-FIELDS)`)  | `null` (D2) |
 | `recommendation`       | `aiAssessment.recommendation`                       | `null`      |
@@ -191,7 +198,7 @@ same way.
 | `collateral.ltvBps`                        | `aiAssessment.valuation.ltvBps` (same as the pipeline row)                  | `null`       |
 | `loanStructure.purchasePriceMinorUnits`    | `propertySpecs.askingPriceMinorUnits`                                       | `null`       |
 | `loanStructure.depositMinorUnits`          | `financialSpecs.depositMinorUnits`                                          | `null`       |
-| `loanStructure.loanAmountMinorUnits`       | asking price − deposit (`TEMP(Q1-LOAN)`)                                    | `null`       |
+| `loanStructure.loanAmountMinorUnits`       | explicit requested principal; legacy fallback is asking price − deposit    | `null`       |
 | `loanStructure.termMonths`                 | `financialSpecs.requestedTermMonths`                                        | `null`       |
 | `loanStructure.aprBps`                     | `aiAssessment.affordability.aprBps` (`TEMP(AI-FIELDS)`)                     | `null`       |
 | `loanStructure.monthlyRepaymentMinorUnits` | `aiAssessment.affordability.monthlyRepaymentMinorUnits` (`TEMP(AI-FIELDS)`) | `null`       |
@@ -251,8 +258,8 @@ Underwriter only. Uses the pipeline rows (live, as WEB-24) and simulates in AL-W
   simulated LTV above 100% (10000 bps).
 - **Interest-rate shock (WEB-37):** a slider from +100 to +300 bps in 25 bps steps. Each
   repayment is recalculated with the standard amortisation formula at the AI `aprBps` plus
-  the increase, on the provisional loan (asking price - deposit, `TEMP(Q1-LOAN)`) and
-  `requestedTermMonths`. A test checks that the formula gives the AI engine's own
+  the increase, on the explicit requested principal (legacy fallback: asking price - deposit)
+  and `requestedTermMonths`. A test checks that the formula gives the AI engine's own
   `stressTests` repayments to the cent. The pipeline row now also carries `termMonths`,
   `aprBps` and `monthlyRepaymentMinorUnits` (`TEMP(AI-FIELDS)` for the AI names).
 - **Before/after bars (WEB-40):** each simulation shows the value now (AI) and the simulated
@@ -297,7 +304,7 @@ Where AL-Web takes each value:
 | `approvedAt`               | time of the underwriter's confirmation, with zone         | agreed |
 | `creditMemo`               | `aiAssessment.creditMemo`, as reviewed by the underwriter | agreed |
 | `valuation`                | `aiAssessment.valuation` (same four fields)               | agreed |
-| `loan.principalMinorUnits` | `financialSpecs.loanAmountMinorUnits` or `askingPriceMinorUnits - depositMinorUnits` | agreed (Q1) |
+| `loan.principalMinorUnits` | `financialSpecs.loanAmountMinorUnits` (legacy fallback: `askingPriceMinorUnits - depositMinorUnits`) | agreed (Q1) |
 | `loan.baseAprBps`          | `aiAssessment.affordability.baseAprBps` (pre-BER discount; `aprBps + 25` on legacy A1–A3 docs) | agreed (Q5) |
 | `loan.termMonths`          | `financialSpecs.requestedTermMonths`                      | agreed |
 | `loan.berRating`           | `propertySpecs.berRating`                                 | agreed |
@@ -408,13 +415,13 @@ Resolved:
 - **Q2:** `grossIncomeMinorUnits` is **annual** gross income; `existingDebtMinorUnits` is **monthly** existing debt repayment.
 - **Q3:** `applications/{applicationId}.borrowerName` (optional string) lets assigned brokers read the borrower's display name while keeping `users/{uid}` restricted.
 - **Q5:** `aiAssessment.affordability.baseAprBps` carries the pre-BER-discount APR for `loan.baseAprBps` in settlement requests.
+- **AI/Core input alignment:** new `APPLIED` applications require the AI's explicit principal, net monthly income, monthly expenses and monthly debt fields. Gross annual income is not converted into net monthly income.
 - Statuses (`REJECTED` added, uppercase), who calculates LTV/LTI/DTI (the AI engine).
 
 ## 10. Temporary items register
 
 | Tag                   | What is temporary                                                  | Files                                                                                                                   | Permanent when                             |
 | --------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `TEMP(Q1-LOAN)`       | loan = asking price − deposit                                      | `services/applicationMapper.js`, `pages/PipelinePage.jsx`, `pages/LoanFilePage.jsx`, `components/LoanStructureCard.jsx` | Q1 answered                                |
 | `TEMP(Q2-PERIOD)`     | mock income annual, mock debt monthly                              | `mocks/README.md`                                                                                                       | Q2 answered                                |
 | `TEMP(Q3-NAMES)`      | names from `users/{uid}`; mock mode shows them to brokers          | `services/applicationMapper.js`, `services/applicationService.js`                                                       | Q3 answered                                |
 | `TEMP(Q4-RISK)`       | risk tier derived from the recommendation (D3)                     | `services/applicationMapper.js`, `utils/statuses.js`                                                                    | Q4 answered                                |

@@ -117,11 +117,10 @@ export function LoanFilePage() {
         aria-label="Headline figures"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        {/* TEMP(Q1-LOAN): note changes when the loan-amount field is agreed */}
         <KeyFigure
           label="Loan amount"
           value={formatCents(file.loanAmountMinorUnits)}
-          note="Provisional (asking − deposit)"
+          note="Requested principal"
         />
         <KeyFigure
           label="Loan-to-value"

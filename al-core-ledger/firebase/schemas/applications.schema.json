@@ -26,12 +26,12 @@
         "grossIncomeMinorUnits": {
           "type": "integer",
           "minimum": 0,
-          "description": "Annual gross borrower income in minor currency units."
+          "description": "Annual gross borrower income in minor currency units; not used as AI net monthly income."
         },
         "existingDebtMinorUnits": {
           "type": "integer",
           "minimum": 0,
-          "description": "Monthly existing debt repayments in minor currency units."
+          "description": "Monthly existing debt repayments in minor currency units; keep equal to existingMonthlyDebtMinorUnits."
         },
         "depositMinorUnits": {
           "type": "integer",
@@ -41,9 +41,24 @@
         "loanAmountMinorUnits": {
           "type": "integer",
           "minimum": 1,
-          "description": "Optional explicit principal; when omitted, principalMinorUnits = askingPriceMinorUnits - depositMinorUnits."
+          "description": "Required requested principal for APPLIED applications, in minor currency units."
         },
-        "requestedTermMonths": { "type": "integer", "minimum": 1, "maximum": 600 }
+        "requestedTermMonths": { "type": "integer", "minimum": 1, "maximum": 600 },
+        "netMonthlyIncomeMinorUnits": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Borrower's net (after-tax) monthly income in minor currency units; do not derive from annual gross income."
+        },
+        "monthlyExpensesMinorUnits": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Borrower's monthly expenses, excluding existing debt repayments, in minor currency units."
+        },
+        "existingMonthlyDebtMinorUnits": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Monthly existing debt repayments in minor currency units; must equal existingDebtMinorUnits."
+        }
       },
       "required": [
         "grossIncomeMinorUnits",
@@ -56,7 +71,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "askingPriceMinorUnits": { "type": "integer", "minimum": 0 },
+        "askingPriceMinorUnits": { "type": "integer", "minimum": 1 },
         "berRating": {
           "type": "string",
           "enum": [
@@ -144,5 +159,29 @@
     "createdAt": { "type": "string", "format": "date-time" },
     "updatedAt": { "type": "string", "format": "date-time" }
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "status": { "const": "APPLIED" } },
+        "required": ["status"]
+      },
+      "then": {
+        "required": ["financialSpecs", "propertySpecs"],
+        "properties": {
+          "financialSpecs": {
+            "required": [
+              "loanAmountMinorUnits",
+              "netMonthlyIncomeMinorUnits",
+              "monthlyExpensesMinorUnits",
+              "existingMonthlyDebtMinorUnits"
+            ],
+            "properties": {
+              "requestedTermMonths": { "minimum": 12, "maximum": 480 }
+            }
+          }
+        }
+      }
+    }
+  ],
   "required": ["applicationId", "borrowerId", "status", "createdAt"]
 }

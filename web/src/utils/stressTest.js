@@ -77,7 +77,7 @@ export function monthlyRepaymentMinorUnits(principalMinorUnits, aprBps, termMont
 
 // WEB-37: the repayment of every active application at its AI rate + shockBps.
 // "Now" is the AI's repayment; the change is simulated minus now.
-// The loan is the provisional asking price - deposit (TEMP(Q1-LOAN)).
+// loanAmountMinorUnits comes from the requested principal, with a legacy fallback in the mapper.
 export function simulateRateShock(activeRows, shockBps) {
   const rows = activeRows.map((row) => {
     const stressedAprBps = Number.isInteger(row.aprBps) ? row.aprBps + shockBps : null

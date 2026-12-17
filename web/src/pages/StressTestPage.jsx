@@ -174,7 +174,7 @@ export function StressTestPage() {
                       Application
                     </th>
                     <th scope="col" className="px-4 py-2 text-right">
-                      Loan (provisional)
+                      Loan principal
                     </th>
                     <th scope="col" className="px-4 py-2">
                       Term
@@ -241,8 +241,8 @@ export function StressTestPage() {
             />
             <p className="mt-4 text-xs text-muted">
               Simulated in AL-Web (D13) with the standard amortisation formula: AI rate + increase,
-              same loan and term. Loan = asking price - deposit (provisional, pending the group data
-              contract).
+              same loan and term. Uses the requested principal; legacy applications without an
+              explicit amount fall back to asking price minus deposit.
             </p>
           </section>
 

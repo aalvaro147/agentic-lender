@@ -7,9 +7,10 @@ All people, addresses and hashes are synthetic.
 
 ## applications.json
 
-Eight documents in the exact AL-Core shape of `applications/{applicationId}`
-(`al-core-ledger/firebase/schemas/applications.schema.json`): uppercase statuses,
-amounts in cents, `financialSpecs` with only the four AL-Core fields.
+Eight documents in the AL-Core shape of `applications/{applicationId}`
+(`al-core-ledger/firebase/schemas/applications.schema.json`): uppercase statuses
+and amounts in cents. New `APPLIED` examples include the explicit financial
+inputs required by AL-AI.
 
 | Application                | Status                 | Sample of                                                |
 | -------------------------- | ---------------------- | -------------------------------------------------------- |
@@ -20,15 +21,10 @@ amounts in cents, `financialSpecs` with only the four AL-Core fields.
 | AL-2026-0143               | `CLOSED`               | as above                                                 |
 | AL-2026-0149               | `REJECTED`             | `underwriterDecision`                                    |
 
-- **TEMP(AI-MOCK):** each `aiAssessment` is real output of the AI engine version
-  `mock-0.2` (PR #11). That version still expects its old inputs, so the AL-Core
-  values were translated before running it: loan = asking price − deposit,
-  net monthly income = `grossIncomeMinorUnits` ÷ 12, monthly expenses = 0,
-  monthly debt = `existingDebtMinorUnits`. Regenerate these when the AI engine
-  reads AL-Core fields directly.
-- **TEMP(Q2-PERIOD):** `grossIncomeMinorUnits` is written as an **annual** amount and
-  `existingDebtMinorUnits` as a **monthly** repayment. AL-Core has not stated the
-  periods yet; adjust the values when it does.
+- **TEMP(AI-MOCK):** existing `aiAssessment` objects are illustrative historical
+  mock outputs, not assessments of the newly explicit `APPLIED` input fields.
+  The `APPLIED` examples' net income and expenses are synthetic values supplied
+  directly for mock use; they are not derived from annual gross income.
 - Hashes, token IDs and block numbers in `underwriterApproval`, `underwriterDecision`
   and `blockchainTx` are made-up SHA-256 values, not real transactions.
 

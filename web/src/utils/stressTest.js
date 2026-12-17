@@ -1,6 +1,7 @@
 /*  Macro stress test (E5). Pure functions, no React.
     Stories: WEB-39 (market downturn: property value fall -> simulated LTV),
-    WEB-37 (interest-rate shock: +100 to +300 bps -> simulated monthly repayment).
+    WEB-37 (interest-rate shock: +100 to +300 bps -> simulated monthly repayment),
+    WEB-38 (applications that become unaffordable under the shock, from the AI).
     Decision D13: stress-test figures are what-if simulations calculated in AL-Web and are
     always labelled "simulated"; the official ratios still come from the AI (D2, D8). */
 
@@ -59,6 +60,14 @@ export function simulateDownturn(activeRows, valueFallPercent) {
   }
 }
 
+// WEB-39: what happens to one application, in words (never shown by colour alone).
+// Used by the page and by the CSV export (WEB-41).
+export function downturnEffect(row) {
+  if (row.negativeEquity) return 'Negative equity'
+  if (row.movesUpBand) return 'Higher LTV band'
+  return 'No band change'
+}
+
 /* ----------------------- INTEREST-RATE SHOCK (WEB-37) ----------------------- */
 
 export const RATE_SHOCK = { minBps: 100, maxBps: 300, stepBps: 25, defaultBps: 200 }
@@ -101,5 +110,36 @@ export function simulateRateShock(activeRows, shockBps) {
     totalNowMinorUnits: sum('monthlyRepaymentMinorUnits'),
     totalSimulatedMinorUnits: sum('simulatedRepaymentMinorUnits'),
     missingInputs: rows.length - complete.length,
+  }
+}
+
+/* ----------------------- UNAFFORDABLE UNDER THE SHOCK (WEB-38) ----------------------- */
+
+// The rate increases the AI engine runs its own stress tests at
+export const AI_STRESS_LEVELS_BPS = [100, 200, 300]
+
+export const isAiStressLevel = (shockBps) => AI_STRESS_LEVELS_BPS.includes(shockBps)
+
+// WEB-38: which active applications become unaffordable at shockBps.
+// Contract section 5: "unaffordable" = a negative disposableSurplusMinorUnits in the
+// AI's stress test for that shock; zero is break-even, not unaffordable. This is the
+// AI's own result, not an AL-Web simulation, so it exists only at the AI's levels:
+// at any other shock this returns null.
+export function findUnaffordable(activeRows, shockBps) {
+  if (!isAiStressLevel(shockBps)) return null
+  const rows = activeRows.map((row) => {
+    const test = row.aiStressTests?.find((t) => t.rateIncreaseBps === shockBps)
+    const surplus = test?.disposableSurplusMinorUnits
+    const stressedSurplusMinorUnits = Number.isInteger(surplus) ? surplus : null
+    return {
+      ...row,
+      stressedSurplusMinorUnits,
+      unaffordable: stressedSurplusMinorUnits === null ? null : stressedSurplusMinorUnits < 0,
+    }
+  })
+  return {
+    rows,
+    unaffordable: rows.filter((row) => row.unaffordable === true).length,
+    noAiResult: rows.filter((row) => row.unaffordable === null).length,
   }
 }

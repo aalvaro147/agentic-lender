@@ -265,6 +265,20 @@ Underwriter only. Uses the pipeline rows (live, as WEB-24) and simulates in AL-W
 - **Before/after bars (WEB-40):** each simulation shows the value now (AI) and the simulated
   value as a pair of bars per application, with the values as text. Plain bars, no chart
   library (`components/BeforeAfterBars.jsx`); they update when the inputs change.
+- **Unaffordable under the shock (WEB-38):** the AI's own result, not simulated. At
+  +100, +200 and +300 bps (the AI `stressTests` levels) an application is unaffordable
+  when that test's `disposableSurplusMinorUnits` is negative; zero is break-even, as
+  defined in section 5. The page counts them and marks each row "Unaffordable" or
+  "Affordable" (in words).
+  Between the levels (e.g. +125 bps) it says the AI result exists only at those three.
+  The pipeline row carries `disposableSurplusMinorUnits` and `aiStressTests`
+  (`rateIncreaseBps`, `disposableSurplusMinorUnits`) (`TEMP(AI-FIELDS)` for the names).
+- **CSV export (WEB-41):** one "Download CSV" per simulation, with the rows of its table
+  at the current input: `stress-test-rate-shock-200bps-YYYY-MM-DD.csv` and
+  `stress-test-downturn-10pct-YYYY-MM-DD.csv`. RFC 4180, UTF-8 with a byte order mark;
+  euros and percentages as plain numbers with 2 decimals; missing values empty, never 0.
+  Column names say "AI" or "Simulated" (D13). Borrower names that start with `=`, `+`,
+  `-` or `@` get a leading apostrophe so a spreadsheet never runs them as formulas.
 
 ## 7. Core API calls AL-Web will make (WEB-42, WEB-43)
 
@@ -453,3 +467,4 @@ Details and temporary notes: `web/src/mocks/README.md`.
 | v0.8    | 30 Nov 2026 | Stress test: before/after bars (WEB-40)                                                         |
 | v0.9    | 03 Dec 2026 | Resolve Q1, Q2, Q3, Q5 (`borrowerName`, periods, `baseAprBps`); document `/funding` and `/closure` |
 | v0.10   | 05 Dec 2026 | Loan file timeline from `audit_logs` (WEB-31); decision D14; `TEMP(AI-AUDIT)`                   |
+| v0.11   | 17 Dec 2026 | Stress test: unaffordable under the shock (WEB-38), CSV export (WEB-41)                         |

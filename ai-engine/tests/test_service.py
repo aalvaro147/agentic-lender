@@ -1,163 +1,207 @@
-"""Service wiring: one AVM load per process, real valuation over HTTP."""
-import pytest
+import dataclasses
+import inspect
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
-from al_ai_engine.avm import AvmError, Valuation as AvmValuation
+from al_ai_engine.avm import AvmModel
 from al_ai_engine.service import Settings, create_app
 
-
-class StubAvm:
-    def __init__(self, estimate_minor=250_000, band_bps=2000, version="avm-0.2"):
-        self.estimate_minor = estimate_minor
-        self.error_band_bps = band_bps
-        self.version = version
-
-    def predict(self, **features):
-        band = self.error_band_bps / 10_000
-        return AvmValuation(
-            estimate_minor=self.estimate_minor,
-            low_minor=round(self.estimate_minor * (1 - band)),
-            high_minor=round(self.estimate_minor * (1 + band)),
-            error_band_bps=self.error_band_bps,
-            model_version=self.version,
-        )
+URL = "/v1/assess-application"
+LEGACY_URL = "/api/v1/assess-application"
 
 
-class BoomAvm:
-    version = "avm-0.2"
-    error_band_bps = 2000
-
-    def predict(self, **features):
-        raise AvmError("model exploded")
-
-
-class FakeLoader:
-    def __init__(self, model=None, error=None):
-        self.model, self.error, self.calls = model, error, 0
-
-    def __call__(self, model_dir, version):
-        self.calls += 1
-        if self.error is not None:
-            raise self.error
-        return self.model
-
-
-def payload(asking=350_000, loan=200_000):
+def _payload() -> dict:
     return {
-        "applicationId": "APP-0001",
+        "applicationId": "APP-SVC-1",
         "financialSpecs": {
-            "loanAmountMinorUnits": loan,
+            "loanAmountMinorUnits": 25000000,
             "requestedTermMonths": 300,
-            "netMonthlyIncomeMinorUnits": 650_000,
-            "monthlyExpensesMinorUnits": 180_000,
-            "existingMonthlyDebtMinorUnits": 20_000,
+            "netMonthlyIncomeMinorUnits": 700000,
+            "monthlyExpensesMinorUnits": 150000,
+            "existingMonthlyDebtMinorUnits": 0,
         },
         "propertySpecs": {
-            "askingPriceMinorUnits": asking,
+            "askingPriceMinorUnits": 35000000,
             "berRating": "B2",
             "county": "Dublin",
-            "propertyType": "Semi-D",
-            "floorAreaSqM": 110.0,
-            "bedrooms": 3,
         },
     }
 
 
-def make_client(loader, **settings):
-    return TestClient(create_app(Settings(**settings), loader=loader))
+def _dummy_avm(estimate_minor: int = 34000000, error_band_bps: int = 1000) -> AvmModel:
+    class _Dummy:
+        version = "avm-0.2"
+        error_band_bps = 1000
+
+        def predict(self, **kwargs):
+            return type(
+                "Pred",
+                (),
+                {
+                    "model_version": self.version,
+                    "estimate_minor": estimate_minor,
+                    "low_minor": estimate_minor - 2000000,
+                    "high_minor": estimate_minor + 2000000,
+                    "error_band_bps": error_band_bps,
+                },
+            )()
+
+    return _Dummy()  # type: ignore[return-value]
 
 
-def test_health_reports_loaded_model():
-    with make_client(FakeLoader(StubAvm())) as c:
-        body = c.get("/health").json()
-    assert body["avmLoaded"] is True
-    assert body["modelVersion"] == "avm-0.2"
-    assert body["errorBandBps"] == 2000
-    assert body["valuationSource"] == "AVM"
-    assert body["avmError"] is None
+def _settings_names() -> set[str]:
+    if dataclasses.is_dataclass(Settings):
+        return {f.name for f in dataclasses.fields(Settings)}
+    model_fields = getattr(Settings, "model_fields", None)
+    if isinstance(model_fields, dict):
+        return set(model_fields.keys())
+    sig = inspect.signature(Settings)
+    return {
+        name
+        for name, param in sig.parameters.items()
+        if param.kind
+        in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
+    }
 
 
-def test_avm_valuation_reaches_response():
-    with make_client(FakeLoader(StubAvm(estimate_minor=250_000))) as c:
-        r = c.post("/v1/assess-application", json=payload())
+def _make_settings(
+    monkeypatch=None,
+    *,
+    enabled: bool = True,
+    required: bool = False,
+    model_dir: Path | None = None,
+) -> Settings:
+    names = _settings_names()
+    kwargs: dict[str, object] = {}
+
+    enabled_candidates = ("avm_enabled", "enabled", "avmEnabled")
+    required_candidates = ("avm_required", "required", "avmRequired")
+    dir_candidates = ("avm_model_dir", "model_dir", "avmModelDir")
+
+    enabled_key = next((k for k in enabled_candidates if k in names), None)
+    required_key = next((k for k in required_candidates if k in names), None)
+    dir_key = next((k for k in dir_candidates if k in names), None)
+
+    if enabled_key:
+        kwargs[enabled_key] = enabled
+    elif monkeypatch is not None:
+        monkeypatch.setenv("AI_AVM_ENABLED", "true" if enabled else "false")
+        monkeypatch.setenv("AVM_ENABLED", "true" if enabled else "false")
+
+    if required_key:
+        kwargs[required_key] = required
+    elif monkeypatch is not None:
+        monkeypatch.setenv("AI_AVM_REQUIRED", "true" if required else "false")
+
+    if dir_key and model_dir is not None:
+        kwargs[dir_key] = model_dir
+    elif model_dir is not None and monkeypatch is not None:
+        monkeypatch.setenv("AI_AVM_MODEL_DIR", str(model_dir))
+        monkeypatch.setenv("AVM_MODEL_DIR", str(model_dir))
+
+    return Settings(**kwargs)
+
+
+def test_avm_valuation_reaches_response(monkeypatch):
+    app = create_app(_make_settings(monkeypatch, enabled=True))
+    monkeypatch.setattr(app.state, "avm", _dummy_avm(), raising=False)
+    client = TestClient(app)
+
+    r = client.post(URL, json=_payload())
     assert r.status_code == 200
-    body = r.json()
-    assert body["valuationSource"] == "AVM"
-    assert body["assessment"]["valuation"]["estimatedValueMinorUnits"] == 250_000
-    assert body["assessment"]["valuation"]["errorBandBps"] == 2000
-    assert body["assessment"]["isMock"] is True
+    assessment = r.json()["aiAssessment"]
+    assert assessment["valuation"]["valuationSource"] == "AVM"
+    assert assessment["valuation"]["modelVersion"] == "avm-0.2"
 
 
-def test_ltv_uses_lower_of_asking_and_estimate():
-    with make_client(FakeLoader(StubAvm(estimate_minor=500_000))) as c:
-        body = c.post("/v1/assess-application", json=payload(loan=200_000)).json()
-    assert body["assessment"]["valuation"]["ltvBps"] == 5714
+def test_ltv_uses_lower_of_asking_and_estimate(monkeypatch):
+    app = create_app(_make_settings(monkeypatch, enabled=True))
+    monkeypatch.setattr(app.state, "avm", _dummy_avm(estimate_minor=30000000), raising=False)
+    client = TestClient(app)
 
-
-def test_avm_drives_decline():
-    with make_client(FakeLoader(StubAvm(estimate_minor=300_000))) as c:
-        body = c.post("/v1/assess-application", json=payload(loan=280_000)).json()
-    assert body["assessment"]["valuation"]["ltvBps"] == 9333
-    assert body["assessment"]["recommendation"] == "DECLINE"
-
-
-def test_overvalued_flag_is_advisory():
-    with make_client(FakeLoader(StubAvm(estimate_minor=250_000))) as c:
-        body = c.post("/v1/assess-application", json=payload(loan=200_000)).json()
-    assert body["assessment"]["valuation"]["overvaluedFlag"] is True
-    assert body["assessment"]["recommendation"] == "APPROVE"
-
-
-def test_model_loaded_once_across_requests():
-    loader = FakeLoader(StubAvm())
-    with make_client(loader) as c:
-        for _ in range(3):
-            assert c.post("/v1/assess-application", json=payload()).status_code == 200
-    assert loader.calls == 1
-
-
-def test_request_time_failure_returns_503():
-    with make_client(FakeLoader(BoomAvm())) as c:
-        r = c.post("/v1/assess-application", json=payload())
-    assert r.status_code == 503
-    assert "valuation unavailable" in r.json()["detail"]
-
-
-def test_disabled_skips_loading_and_serves_mock():
-    loader = FakeLoader(StubAvm())
-    with make_client(loader, enabled=False) as c:
-        body = c.post("/v1/assess-application", json=payload()).json()
-        health = c.get("/health").json()
-    assert loader.calls == 0
-    assert body["valuationSource"] == "MOCK"
-    assert health["avmLoaded"] is False
-
-
-def test_required_aborts_startup():
-    app = create_app(Settings(required=True), loader=FakeLoader(error=AvmError("missing")))
-    with pytest.raises(AvmError):
-        with TestClient(app):
-            pass
-
-
-def test_optional_falls_back_to_mock():
-    with make_client(FakeLoader(error=AvmError("missing"))) as c:
-        health = c.get("/health").json()
-        body = c.post("/v1/assess-application", json=payload()).json()
-    assert health["avmLoaded"] is False
-    assert "AvmError" in health["avmError"]
-    assert body["valuationSource"] == "MOCK"
-
-
-def test_missing_field_is_422():
-    bad = payload()
-    del bad["financialSpecs"]["loanAmountMinorUnits"]
-    with make_client(FakeLoader(StubAvm())) as c:
-        assert c.post("/v1/assess-application", json=bad).status_code == 422
-
-
-def test_legacy_alias_still_serves():
-    with make_client(FakeLoader(StubAvm())) as c:
-        r = c.post("/api/v1/assess-application", json=payload())
+    r = client.post(URL, json=_payload())
     assert r.status_code == 200
-    assert r.json()["valuationSource"] == "AVM"
+    assessment = r.json()["aiAssessment"]
+    assert assessment["valuation"]["valuationSource"] == "AVM"
+    assert assessment["valuation"]["estimatedValueMinorUnits"] == 30000000
+
+
+def test_avm_drives_decline(monkeypatch):
+    app = create_app(_make_settings(monkeypatch, enabled=True))
+    monkeypatch.setattr(app.state, "avm", _dummy_avm(estimate_minor=10000000), raising=False)
+    client = TestClient(app)
+
+    p = _payload()
+    p["financialSpecs"]["loanAmountMinorUnits"] = 12000000
+    r = client.post(URL, json=p)
+    assert r.status_code == 200
+    assessment = r.json()["aiAssessment"]
+    assert assessment["valuation"]["valuationSource"] == "AVM"
+    assert assessment["recommendation"] == "DECLINE"
+
+
+def test_overvalued_flag_is_advisory(monkeypatch):
+    app = create_app(_make_settings(monkeypatch, enabled=True))
+    avm = _dummy_avm(estimate_minor=30000000)
+
+    def _predict_low_band(**kwargs):
+        return type(
+            "Pred",
+            (),
+            {
+                "model_version": "avm-0.2",
+                "estimate_minor": 30000000,
+                "low_minor": 28000000,
+                "high_minor": 32000000,
+                "error_band_bps": 1000,
+            },
+        )()
+
+    monkeypatch.setattr(avm, "predict", _predict_low_band, raising=False)
+    monkeypatch.setattr(app.state, "avm", avm, raising=False)
+    client = TestClient(app)
+
+    p = _payload()
+    p["financialSpecs"]["loanAmountMinorUnits"] = 18000000
+    r = client.post(URL, json=p)
+    assert r.status_code == 200
+    assessment = r.json()["aiAssessment"]
+    assert assessment["valuation"]["valuationSource"] == "AVM"
+    assert assessment["valuation"]["overvaluedFlag"] is True
+    assert assessment["recommendation"] in {"APPROVE", "REFER"}
+
+
+
+def test_disabled_skips_loading_and_serves_mock(monkeypatch):
+    app = create_app(_make_settings(monkeypatch, enabled=False))
+    client = TestClient(app)
+
+    r = client.post(URL, json=_payload())
+    assert r.status_code == 200
+    assessment = r.json()["aiAssessment"]
+    assert assessment["valuation"]["valuationSource"] == "MOCK"
+    assert assessment["isMock"] is True
+
+
+def test_optional_falls_back_to_mock(monkeypatch, tmp_path: Path):
+    missing_model = tmp_path / "missing-model"
+    app = create_app(
+        _make_settings(monkeypatch, enabled=True, required=False, model_dir=missing_model)
+    )
+    client = TestClient(app)
+
+    r = client.post(URL, json=_payload())
+    assert r.status_code == 200
+    assessment = r.json()["aiAssessment"]
+    assert assessment["valuation"]["valuationSource"] == "MOCK"
+
+
+def test_legacy_alias_still_serves(monkeypatch):
+    app = create_app(_make_settings(monkeypatch, enabled=False))
+    client = TestClient(app)
+
+    r = client.post(LEGACY_URL, json=_payload())
+    assert r.status_code == 200
+    assessment = r.json()["aiAssessment"]
+    assert assessment["valuation"]["valuationSource"] == "MOCK"

@@ -1,64 +1,60 @@
-"""Assessment service. All financial figures are calculated here in Python.
-
-The valuation may come from the trained AVM (valuation=...) or from the mock
-placeholder. The recommendation rules and the credit memo are placeholder
-rules in both cases, so isMock stays True; valuation.valuationSource records
-which valuation was used. Language models only explain these numbers.
-"""
+"""Deterministic assessment service for mortgage applications."""
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
 
 from .schemas import (
-    Affordability, AiAssessment, AssessmentInput, BerRating,
-    Recommendation, StressTest, Valuation,
+    Affordability,
+    AiAssessment,
+    AssessmentInput,
+    BerRating,
+    Recommendation,
+    Valuation,
+    ValuationSource,
 )
 
 MODEL_VERSION = "mock-0.2"
-BER_DISCOUNT_BANDS = {BerRating.A1, BerRating.A2, BerRating.A3}
-BER_DISCOUNT_BPS = 25  # mirrors the AL-Core contract
+
+GREEN_BER_DISCOUNT_BPS = 25
+GREEN_BERS = {BerRating.A1, BerRating.A2, BerRating.A3, BerRating.B1, BerRating.B2}
 
 
 @dataclass(frozen=True)
 class AssessmentConfig:
-    base_apr_bps: int = 350                 # mock assumption, not a market rate
-    stress_increases_bps: tuple = (100, 200, 300)
-    stress_pass_bps: int = 200              # must stay affordable at this rise
-    max_loan_to_income: Decimal = Decimal("4.0")   # placeholder borrowing cap
-    max_ltv_bps: int = 9000                 # placeholder
-    conditional_ltv_bps: int = 8000         # placeholder
+    base_apr_bps: int = 350
+    max_dti_bps: int = 4000
+    conditional_dti_bps: int = 3500
+    max_ltv_bps: int = 9000
+    conditional_ltv_bps: int = 8000
     overvalued_tolerance_pct: int = 5
-    mock_value_pct_of_asking: int = 97      # mock "model" output
-    overvalued_advisory: bool = True        # confirmed: flag never moves the decision
+    mock_value_pct_of_asking: int = 97
+    overvalued_advisory: bool = True
 
 
 DEFAULT_CONFIG = AssessmentConfig()
 
 
 def _opt_int(value: Any) -> int | None:
-    return None if value is None else int(value)
+    if value is None:
+        return None
+    return int(value)
 
 
-def monthly_repayment(principal: int, apr_bps: int, months: int) -> int:
-    """Annuity repayment in minor units, rounded half up."""
-    if apr_bps == 0:
-        pay = Decimal(principal) / Decimal(months)
-    else:
-        r = Decimal(apr_bps) / Decimal(10000) / Decimal(12)
-        factor = (1 + r) ** months
-        pay = Decimal(principal) * r * factor / (factor - 1)
-    return int(pay.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+def _round_div_signed(numerator: int, denominator: int) -> int:
+    if denominator == 0:
+        raise ZeroDivisionError("denominator is zero")
+    if numerator >= 0:
+        return (numerator + denominator // 2) // denominator
+    return -((-numerator + denominator // 2) // denominator)
 
 
-def effective_apr_bps(base_bps: int, ber: BerRating) -> int:
-    if ber in BER_DISCOUNT_BANDS:
-        return max(0, base_bps - BER_DISCOUNT_BPS)
-    return base_bps
-
-
-def _eur(minor: int) -> str:
-    return f"EUR {minor / 100:,.2f}"
+def _monthly_repayment_minor_units(principal_minor: int, apr_bps: int, term_months: int) -> int:
+    monthly_rate = (apr_bps / 10_000) / 12
+    if monthly_rate == 0:
+        return round(principal_minor / term_months)
+    factor = (1 + monthly_rate) ** term_months
+    payment = principal_minor * (monthly_rate * factor) / (factor - 1)
+    return round(payment)
 
 
 def assess(
@@ -73,13 +69,14 @@ def assess(
     warnings: list[str] = []
 
     if valuation is None:
-        estimate = asking * cfg.mock_value_pct_of_asking // 100
-        value_low = value_high = None
+        estimate = max(1, asking * cfg.mock_value_pct_of_asking // 100)
+        value_low = None
+        value_high = None
         error_band_bps = None
         error_band_meaning = None
-        asking_vs_estimate = None
+        asking_vs_estimate = _round_div_signed((asking - estimate) * 10_000, estimate)
         valuation_version = MODEL_VERSION
-        valuation_source = "MOCK"
+        valuation_source = ValuationSource.MOCK
         target_meaning = "Mock estimate: percentage of asking price."
         warnings.append("MOCK VALUATION: placeholder estimate, not a real valuation.")
     else:
@@ -88,9 +85,17 @@ def assess(
         value_high = _opt_int(valuation.get("valueHighMinorUnits"))
         error_band_bps = _opt_int(valuation.get("errorBandBps"))
         error_band_meaning = valuation.get("errorBandMeaning")
-        asking_vs_estimate = _opt_int(valuation.get("askingVsEstimateBps"))
+        raw_ask_vs_est = valuation.get("askingVsEstimateBps")
+        asking_vs_estimate = (
+            _opt_int(raw_ask_vs_est)
+            if raw_ask_vs_est is not None
+            else _round_div_signed((asking - estimate) * 10_000, estimate)
+        )
         valuation_version = str(valuation.get("modelVersion") or MODEL_VERSION)
-        valuation_source = str(valuation.get("valuationSource") or "AVM")
+        raw_source = valuation.get("valuationSource") or ValuationSource.AVM.value
+        valuation_source = (
+            raw_source if isinstance(raw_source, ValuationSource) else ValuationSource(str(raw_source))
+        )
         target_meaning = str(valuation.get("targetMeaning") or "")
 
     if estimate <= 0:
@@ -101,11 +106,9 @@ def assess(
         "not an underwriting decision."
     )
 
-    # Verified LTV on the lower of asking price and estimate (confirmed rule).
     basis = min(asking, estimate)
-    ltv_bps = (fin.loanAmountMinorUnits * 10000 + basis // 2) // basis
+    ltv_bps = (fin.loanAmountMinorUnits * 10_000 + basis // 2) // basis
 
-    # Advisory only: the flag never changes the recommendation.
     if value_high is not None:
         overvalued = asking > value_high
     else:
@@ -118,72 +121,71 @@ def assess(
     if prop.berRating == BerRating.UNKNOWN:
         warnings.append("BER rating unknown: no BER rate discount applied.")
 
-    # Affordability
-    apr = effective_apr_bps(cfg.base_apr_bps, prop.berRating)
-    term = fin.requestedTermMonths
-    income = fin.netMonthlyIncomeMinorUnits
-    fixed = fin.monthlyExpensesMinorUnits + fin.existingMonthlyDebtMinorUnits
-    repay = monthly_repayment(fin.loanAmountMinorUnits, apr, term)
-    surplus = income - fixed - repay
-    dti_bps = (repay + fin.existingMonthlyDebtMinorUnits) * 10000 // income
-    lti = (Decimal(fin.loanAmountMinorUnits) / Decimal(income * 12)).quantize(
-        Decimal("0.01"), rounding=ROUND_HALF_UP
+    discount = GREEN_BER_DISCOUNT_BPS if prop.berRating in GREEN_BERS else 0
+    apr = max(0, cfg.base_apr_bps - discount)
+
+    repay = _monthly_repayment_minor_units(
+        fin.loanAmountMinorUnits, apr, fin.requestedTermMonths
+    )
+    total_debt_service = repay + fin.existingMonthlyDebtMinorUnits
+    dti_bps = (total_debt_service * 10_000 + fin.netMonthlyIncomeMinorUnits // 2) // fin.netMonthlyIncomeMinorUnits
+    net_disposable = (
+        fin.netMonthlyIncomeMinorUnits
+        - fin.monthlyExpensesMinorUnits
+        - total_debt_service
     )
 
-    stress = []
-    for inc in cfg.stress_increases_bps:
-        s_apr = apr + inc
-        s_pay = monthly_repayment(fin.loanAmountMinorUnits, s_apr, term)
-        stress.append(StressTest(
-            rateIncreaseBps=inc, aprBps=s_apr,
-            monthlyRepaymentMinorUnits=s_pay,
-            disposableSurplusMinorUnits=income - fixed - s_pay,
-        ))
-    pass_test = next(
-        (s for s in stress if s.rateIncreaseBps == cfg.stress_pass_bps),
-        stress[-1] if stress else None,
-    )
-
-    # Placeholder recommendation rules
-    reasons = []
-    if surplus < 0:
-        reasons.append("negative disposable surplus")
-    if lti > cfg.max_loan_to_income:
-        reasons.append(f"loan-to-income {lti}x above placeholder cap")
+    flags: list[str] = []
     if ltv_bps > cfg.max_ltv_bps:
-        reasons.append("LTV above placeholder maximum")
+        flags.append("HIGH_LTV")
+    elif ltv_bps > cfg.conditional_ltv_bps:
+        flags.append("ELEVATED_LTV")
 
-    conditions = []
-    if pass_test is not None and pass_test.disposableSurplusMinorUnits < 0:
-        conditions.append(f"unaffordable at +{cfg.stress_pass_bps} bps")
-    if ltv_bps > cfg.conditional_ltv_bps:
-        conditions.append("LTV above conditional threshold")
-    if overvalued and not cfg.overvalued_advisory:
-        conditions.append("asking price above estimated value")
+    if dti_bps > cfg.max_dti_bps:
+        flags.append("HIGH_DTI")
+    elif dti_bps > cfg.conditional_dti_bps:
+        flags.append("ELEVATED_DTI")
 
-    if reasons:
-        rec, why = Recommendation.DECLINE, reasons
-    elif conditions:
-        rec, why = Recommendation.CONDITIONALLY_APPROVE, conditions
+    if net_disposable < 0:
+        flags.append("NEGATIVE_DISPOSABLE_INCOME")
+
+    if overvalued:
+        flags.append("ASKING_ABOVE_VALUATION_BAND")
+
+    blocking_flags = [
+        f
+        for f in flags
+        if not (f == "ASKING_ABOVE_VALUATION_BAND" and cfg.overvalued_advisory)
+    ]
+    if "HIGH_LTV" in flags or "HIGH_DTI" in flags or "NEGATIVE_DISPOSABLE_INCOME" in flags:
+        rec = Recommendation.DECLINE
+        confidence = 0.85
+    elif blocking_flags:
+        rec = Recommendation.REFER
+        confidence = 0.65
     else:
-        rec, why = Recommendation.APPROVE, ["all placeholder checks passed"]
+        rec = Recommendation.APPROVE
+        confidence = 0.8
 
-    memo = (
-        f"MOCK credit memo. Qualitative assessment for human underwriter review. "
-        f"Recommendation: {rec.value} ({'; '.join(why)}). "
-        f"Loan {_eur(fin.loanAmountMinorUnits)} over {term} months at "
-        f"{apr / 100:.2f}% APR; repayment {_eur(repay)}/month; "
-        f"LTV {ltv_bps / 100:.2f}% on {_eur(basis)} "
-        f"(lower of asking {_eur(asking)} and estimate {_eur(estimate)}); "
-        f"DTI {dti_bps / 100:.2f}%; disposable surplus {_eur(surplus)}/month. "
-        f"Valuation source: {valuation_source} {valuation_version}."
+    rationale = [
+        f"LTV {ltv_bps / 100:.2f}% on lower of asking price and valuation estimate.",
+        f"DTI {dti_bps / 100:.2f}% including existing debt commitments.",
+        f"Estimated monthly repayment {repay} minor units at {apr / 100:.2f}% APR.",
+        f"Net disposable income {net_disposable} minor units per month.",
+    ]
+    credit_memo = (
+        f"Application {data.applicationId} in {prop.county} (BER {prop.berRating.value}): "
+        f"preliminary {rec.value} with {len(flags)} flag(s); requires human underwriter review."
     )
 
     return AiAssessment(
         recommendation=rec,
+        confidence=confidence,
+        rationale=rationale,
+        creditMemo=credit_memo,
         createdAt=now or datetime.now(timezone.utc),
         modelVersion=MODEL_VERSION,
-        isMock=True,  # the committee text and rules are still mock
+        isMock=True,
         valuation=Valuation(
             estimatedValueMinorUnits=estimate,
             modelVersion=valuation_version,
@@ -195,25 +197,15 @@ def assess(
             errorBandMeaning=error_band_meaning,
             askingVsEstimateBps=asking_vs_estimate,
             overvaluedFlag=overvalued,
-            targetMeaning=target_meaning,
+            targetMeaning=target_meaning or None,
         ),
         affordability=Affordability(
             baseAprBps=cfg.base_apr_bps,
             aprBps=apr,
             monthlyRepaymentMinorUnits=repay,
             dtiBps=dti_bps,
-            disposableSurplusMinorUnits=surplus,
-            loanToIncomeMultiple=float(lti),
-            stressTests=stress,
-            assumptions=[
-                f"Base APR {cfg.base_apr_bps} bps (mock assumption).",
-                f"BER A1-A3 discount of {BER_DISCOUNT_BPS} bps applied.",
-                "DTI = (new repayment + existing debt) / net monthly income.",
-                "Surplus = income - expenses - existing debt - repayment.",
-                "Verified LTV uses the lower of asking price and valuation estimate.",
-                "Borrowing cap and LTV limits are placeholders, not regulatory rules.",
-            ],
+            netDisposableIncomeMinorUnits=net_disposable,
         ),
-        creditMemo=memo,
+        flags=flags,
         warnings=warnings,
     )

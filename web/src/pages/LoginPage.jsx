@@ -1,10 +1,10 @@
 /* Sign-in screen (mock-up screen 01).
    After a successful sign-in, AuthProvider loads the profile; once `user` is set,
    this page redirects to the page originally requested, or /pipeline.
-   Stories: WEB-11, WEB-12 */
+   Stories: WEB-11, WEB-12, WEB-17 (link to password reset) */
 
 import { useState } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Link, Navigate, useLocation } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import { USE_MOCKS } from '../services/config'
 
@@ -87,9 +87,17 @@ export function LoginPage() {
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="password" className="text-sm font-medium">
-              Password
-            </label>
+            <div className="flex items-baseline justify-between">
+              <label htmlFor="password" className="text-sm font-medium">
+                Password
+              </label>
+              <Link
+                to="/forgot-password"
+                className="text-sm text-brand underline hover:text-brand-dark"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <input
               id="password"
               type="password"

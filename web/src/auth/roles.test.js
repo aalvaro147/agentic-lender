@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ROLES, canAccess, getNavItems } from './roles'
+import { ROLES, canAccess, getNavItems, isPortalRole, refusalMessage } from './roles'
 
 describe('roles', () => {
   it('lets underwriters open every page', () => {
@@ -30,5 +30,19 @@ describe('roles', () => {
     expect(canAccess('admin', 'pipeline')).toBe(false)
     expect(canAccess(ROLES.UNDERWRITER, 'not-a-page')).toBe(false)
     expect(getNavItems(undefined)).toEqual([])
+  })
+})
+
+describe('portal roles (WEB-56)', () => {
+  it('lets brokers and underwriters in and nobody else', () => {
+    expect(isPortalRole(ROLES.BROKER)).toBe(true)
+    expect(isPortalRole(ROLES.UNDERWRITER)).toBe(true)
+    expect(isPortalRole('borrower')).toBe(false)
+    expect(isPortalRole(null)).toBe(false)
+  })
+
+  it('tells a borrower to use AL-Mobile', () => {
+    expect(refusalMessage('borrower')).toMatch(/Borrowers use the AL-Mobile app/)
+    expect(refusalMessage(null)).toMatch(/no AL-Web role/)
   })
 })

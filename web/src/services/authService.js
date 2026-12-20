@@ -2,6 +2,7 @@ import {
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
   onAuthStateChanged,
+  sendPasswordResetEmail,
 } from 'firebase/auth'
 import { doc, getDoc } from 'firebase/firestore'
 import { USE_MOCKS } from './config'
@@ -70,7 +71,9 @@ export function onAuthChange(callback) {
   return onAuthStateChanged(auth, (firebaseUser) => callback(toAuthUser(firebaseUser)))
 }
 
-// WEB-13: load the user's profile (role, name) from users/{uid}
+// WEB-13: load the user's profile (name) from users/{uid}.
+// WEB-56: in live mode the role comes from the Firebase "role" custom claim, which only
+// AL-Core can set, not from the users/{uid} document, which the user could edit.
 export async function getUserProfile(uid) {
   if (USE_MOCKS) {
     const match = mockUsers.find((u) => u.uid === uid)
@@ -79,7 +82,32 @@ export async function getUserProfile(uid) {
     return profile
   }
 
-  const snapshot = await getDoc(doc(db, 'users', uid))
+  const [snapshot, token] = await Promise.all([
+    getDoc(doc(db, 'users', uid)),
+    auth.currentUser.getIdTokenResult(),
+  ])
   if (!snapshot.exists()) throw new Error('No profile found for this account.')
-  return { uid, ...snapshot.data() }
+  return { uid, ...snapshot.data(), role: token.claims.role ?? null }
+}
+
+// WEB-17: send a password-reset email. The page shows the same confirmation whether or
+// not the account exists, so an unknown email is not an error (accounts can't be found
+// out this way). Mock mode only checks the address and sends nothing.
+export async function resetPassword(email) {
+  const address = email.trim()
+  if (USE_MOCKS) {
+    if (!address.includes('@')) throw new Error('Enter a valid email address.')
+    return
+  }
+  try {
+    await sendPasswordResetEmail(auth, address)
+  } catch (error) {
+    if (error.code === 'auth/invalid-email') throw new Error('Enter a valid email address.')
+    if (error.code === 'auth/network-request-failed') {
+      throw new Error('No connection. Check your internet and try again.')
+    }
+    if (error.code !== 'auth/user-not-found') {
+      throw new Error('Could not send the email. Try again.')
+    }
+  }
 }

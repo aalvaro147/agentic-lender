@@ -2,11 +2,12 @@
    - Listens to authService for sign-in / sign-out (also fires on page refresh)
    - Loads the user's profile (role, name) after sign-in
    - Shares user, profile, role, loading and the login/logout actions via context
-   Stories: WEB-11, WEB-12, WEB-13, WEB-16 */
+   Stories: WEB-11, WEB-12, WEB-13, WEB-16, WEB-56 (only brokers and underwriters get in) */
 
 import { useEffect, useState } from 'react'
 import { AuthContext } from './AuthContext'
 import { getUserProfile, onAuthChange, signIn, signOut } from '../services/authService'
+import { isPortalRole, refusalMessage } from './roles'
 
 export function AuthProvider({ children }) {
   /* ----------------------- STATE ----------------------- */
@@ -37,12 +38,14 @@ export function AuthProvider({ children }) {
       try {
         const userProfile = await getUserProfile(authUser.uid)
         if (cancelled) return
+        // WEB-56: a borrower or an account without a role must not get in
+        if (!isPortalRole(userProfile.role)) throw new Error(refusalMessage(userProfile.role))
         setUser(authUser)
         setProfile(userProfile)
         setAuthError(null)
       } catch (error) {
         if (cancelled) return
-        // An account with no profile has no role, so it must not get in.
+        // No profile, or a role that may not use AL-Web: sign out and say why.
         setAuthError(error.message)
         await signOut() // triggers this listener again with null
       } finally {

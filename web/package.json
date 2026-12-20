@@ -14,7 +14,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "emulators": "node -e \"require('fs').copyFileSync('../al-core-ledger/firebase/firestore.rules', 'firestore.rules')\" && firebase emulators:start --project demo-al",
-    "seed:emulator": "node scripts/seed-emulator.mjs"
+    "seed:emulator": "node scripts/seed-emulator.mjs",
+    "deploy": "npm run build && firebase deploy --only hosting --project live"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

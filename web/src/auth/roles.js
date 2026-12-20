@@ -49,3 +49,14 @@ export function getNavItems(role) {
     label: item.labels[role],
   }))
 }
+
+/* WEB-56: only brokers and underwriters use AL-Web. Any other role (a borrower, or an
+   account with no role claim) is signed out again with one of these messages. */
+export const isPortalRole = (role) => ALL_ROLES.includes(role)
+
+export function refusalMessage(role) {
+  if (role === 'borrower') {
+    return 'AL-Web is for brokers and underwriters. Borrowers use the AL-Mobile app.'
+  }
+  return 'This account has no AL-Web role. Ask your administrator to set one.'
+}

@@ -34,6 +34,7 @@
   {
     "uid": "mock-borrower-0148",
     "email": "borrower-0148@borrower.example",
+    "password": "password123",
     "role": "borrower",
     "displayName": "Aoife Murphy",
     "walletAddress": "0x1e5d63c50b9719432153495bfcdde1b674c26b99",

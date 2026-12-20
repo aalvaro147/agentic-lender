@@ -13,12 +13,14 @@ import { AuditConsolePage } from './pages/AuditConsolePage'
 import { StressTestPage } from './pages/StressTestPage'
 import { SettlementPage } from './pages/SettlementPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 
 function App() {
   return (
     <Routes>
       {/* Public */}
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/" element={<Navigate to="/pipeline" replace />} />
 
       {/* Signed-in area: sidebar layout around every page */}

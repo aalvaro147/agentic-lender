@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "demo-al"
+    "default": "demo-al",
+    "live": "agentic-lender-becaf"
   }
 }

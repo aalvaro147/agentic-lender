@@ -12,12 +12,15 @@ from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, TypedDict
 
+from .llm_providers import LlmCaller, ProviderConfig
+from .llm_routing import CompletionResult, RoutingConfig, invoke_with_fallback
 from .market_search import fetch_market_context
 from .schemas import (
     Affordability,
     AiAssessment,
     AssessmentInput,
     BerRating,
+    LlmAgentTelemetry,
     MarketContext,
     Recommendation,
     StressTest,
@@ -50,6 +53,10 @@ class CommitteeState(TypedDict, total=False):
     config: AssessmentConfig
     now: datetime
     supplied_valuation: dict[str, Any] | None
+    llm_routing: RoutingConfig | None
+    llm_provider_config: ProviderConfig | None
+    llm_callers: dict[str, LlmCaller] | None
+    llm_telemetry: dict[str, dict[str, Any]]
     valuation: Valuation
     affordability: Affordability
     market: MarketContext
@@ -86,6 +93,58 @@ def effective_apr_bps(base_bps: int, ber: BerRating) -> int:
     if ber in BER_DISCOUNT_BANDS:
         return max(0, base_bps - BER_DISCOUNT_BPS)
     return base_bps
+
+
+def _record_llm_result(
+    state: CommitteeState,
+    agent: str,
+    result: CompletionResult,
+    warnings: list[str],
+) -> dict[str, dict[str, Any]]:
+    telemetry = dict(state.get("llm_telemetry") or {})
+    telemetry[agent] = {
+        "provider": result.provider,
+        "model": result.model,
+        "fallback_used": result.fallback_used,
+        "errors": list(result.errors),
+    }
+    if result.fallback_used and result.errors:
+        warnings.append(
+            f"LLM_FALLBACK: {agent} used {result.provider} ({result.model})"
+        )
+    return telemetry
+
+
+def _invoke_agent_narrative(
+    state: CommitteeState,
+    agent: str,
+    prompt: str,
+    system_prompt: str,
+    deterministic_text: str,
+    warnings: list[str],
+) -> tuple[str, dict[str, dict[str, Any]]]:
+    callers = state.get("llm_callers")
+    if not callers:
+        telemetry = dict(state.get("llm_telemetry") or {})
+        telemetry[agent] = {
+            "provider": "deterministic",
+            "model": "rules-v1",
+            "fallback_used": False,
+            "errors": [],
+        }
+        return deterministic_text, telemetry
+
+    result = invoke_with_fallback(
+        agent,
+        prompt,
+        system_prompt=system_prompt,
+        routing=state.get("llm_routing"),
+        provider_config=state.get("llm_provider_config"),
+        callers=callers,
+        deterministic_fallback=lambda: deterministic_text,
+    )
+    telemetry = _record_llm_result(state, agent, result, warnings)
+    return result.content, telemetry
 
 
 def _valuation_agent(state: CommitteeState) -> CommitteeState:
@@ -142,10 +201,18 @@ def _valuation_agent(state: CommitteeState) -> CommitteeState:
     val_obj = val_obj.model_copy(
         update={"ltvBps": ltv_bps, "overvaluedFlag": overvalued}
     )
-    note = (
+    deterministic_note = (
         f"Valuation Agent: estimated value {_eur(estimate)} vs asking {_eur(asking)}; "
         f"verified LTV {ltv_bps / 100:.2f}% on {_eur(basis)}; "
         f"overvalued flag={'YES' if overvalued else 'NO'}."
+    )
+    note, telemetry = _invoke_agent_narrative(
+        state,
+        "valuation_reviewer",
+        deterministic_note,
+        "Summarize the valuation and LTV findings concisely without altering numbers.",
+        deterministic_note,
+        warnings,
     )
     trace.append("ValuationAgent")
     return {
@@ -153,6 +220,7 @@ def _valuation_agent(state: CommitteeState) -> CommitteeState:
         "valuation": val_obj,
         "overvalued_flagged": overvalued,
         "valuation_note": note,
+        "llm_telemetry": telemetry,
         "warnings": warnings,
         "trace": trace,
     }
@@ -207,16 +275,25 @@ def _affordability_agent(state: CommitteeState) -> CommitteeState:
             "Surplus = net monthly income - monthly expenses - existing debt - monthly repayment.",
         ],
     )
-    note = (
+    deterministic_note = (
         f"Affordability Agent: Python-calculated monthly repayment is {_eur(repay)} at "
         f"{apr / 100:.2f}% APR over {term} months, leaving {_eur(surplus)} monthly surplus "
         f"(DTI {dti_bps / 100:.2f}%, LTI {lti}x)."
+    )
+    note, telemetry = _invoke_agent_narrative(
+        state,
+        "credit_committee",
+        deterministic_note,
+        "Summarize affordability and stress-test results concisely without altering numbers.",
+        deterministic_note,
+        warnings,
     )
     trace.append("AffordabilityAgent")
     return {
         **state,
         "affordability": aff,
         "affordability_note": note,
+        "llm_telemetry": telemetry,
         "warnings": warnings,
         "trace": trace,
     }
@@ -247,6 +324,7 @@ def _strategist_agent(state: CommitteeState) -> CommitteeState:
     val = state["valuation"]
     market = state["market"]
     data = state["input_data"]
+    warnings = list(state.get("warnings") or [])
     trace = list(state.get("trace") or [])
 
     pass_test = next(
@@ -281,7 +359,7 @@ def _strategist_agent(state: CommitteeState) -> CommitteeState:
         rationale = ["affordability, LTV, and stress thresholds within policy bounds"]
 
     sources_text = "; ".join(f"{s.title} ({s.url})" for s in market.sources) or "None"
-    memo = (
+    deterministic_memo = (
         f"QUALITATIVE ASSESSMENT FOR HUMAN REVIEW ONLY — NOT A FINAL CREDIT DECISION.\n"
         f"Application: {data.applicationId} | Recommended Stance: {rec.value}\n"
         f"Rationale: {'; '.join(rationale)}.\n"
@@ -290,12 +368,22 @@ def _strategist_agent(state: CommitteeState) -> CommitteeState:
         f"{state['market_note']}\n"
         f"Sources: {sources_text}."
     )
+    memo, telemetry = _invoke_agent_narrative(
+        state,
+        "memo_writer",
+        deterministic_memo,
+        "Polish the credit memorandum for human underwriter review while preserving the stance and warnings.",
+        deterministic_memo,
+        warnings,
+    )
     trace.append("StrategistAgent")
     return {
         **state,
         "recommendation": rec,
         "rationale": rationale,
         "credit_memo": memo,
+        "llm_telemetry": telemetry,
+        "warnings": warnings,
         "trace": trace,
     }
 
@@ -337,12 +425,19 @@ def run_committee_assessment(
     *,
     valuation: dict[str, Any] | None = None,
     is_mock: bool = False,
+    routing: RoutingConfig | None = None,
+    provider_config: ProviderConfig | None = None,
+    callers: dict[str, LlmCaller] | None = None,
 ) -> AiAssessment:
     initial: CommitteeState = {
         "input_data": data,
         "config": cfg,
         "now": now or datetime.now(timezone.utc),
         "supplied_valuation": valuation,
+        "llm_routing": routing,
+        "llm_provider_config": provider_config,
+        "llm_callers": callers,
+        "llm_telemetry": {},
         "warnings": [],
         "trace": [],
     }
@@ -351,6 +446,17 @@ def run_committee_assessment(
         if _COMPILED_GRAPH is not None
         else _run_linear_workflow(initial)
     )
+    raw_telemetry = final_state.get("llm_telemetry") or {}
+    telemetry_models = {
+        agent: LlmAgentTelemetry(
+            provider=str(entry.get("provider", "deterministic")),
+            model=str(entry.get("model", "rules-v1")),
+            fallbackUsed=bool(entry.get("fallback_used", False)),
+            errorCount=len(entry.get("errors") or ()),
+        )
+        for agent, entry in raw_telemetry.items()
+        if isinstance(entry, dict)
+    }
     return AiAssessment(
         recommendation=final_state["recommendation"],
         createdAt=initial["now"],
@@ -362,4 +468,5 @@ def run_committee_assessment(
         warnings=final_state["warnings"],
         marketContext=final_state["market"],
         committeeTrace=final_state["trace"],
+        llmTelemetry=telemetry_models,
     )

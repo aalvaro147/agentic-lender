@@ -99,6 +99,13 @@ class MarketContext(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
+class LlmAgentTelemetry(BaseModel):
+    provider: str
+    model: str
+    fallbackUsed: bool = False
+    errorCount: int = Field(default=0, ge=0)
+
+
 class AiAssessment(BaseModel):
     recommendation: Recommendation
     confidence: float = Field(default=0.75, ge=0.0, le=1.0)
@@ -108,6 +115,7 @@ class AiAssessment(BaseModel):
     affordability: Affordability
     marketContext: MarketContext | None = None
     committeeTrace: list[str] = Field(default_factory=list)
+    llmTelemetry: dict[str, LlmAgentTelemetry] = Field(default_factory=dict)
     flags: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     modelVersion: str

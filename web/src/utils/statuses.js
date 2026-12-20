@@ -34,3 +34,15 @@ export const EVENT_LABELS = {
   LOAN_FUNDED: 'Loan funded',
   LOAN_CLOSED: 'Loan closed',
 }
+
+/* WEB-33: the AI committee's recommendation, in words. REFER is new in the AI engine
+   (PR #26) and is not produced yet; it is listed so it never shows as a raw code. */
+export const RECOMMENDATION_LABELS = {
+  APPROVE: 'Approve',
+  CONDITIONALLY_APPROVE: 'Approve with conditions',
+  REFER: 'Refer for manual review',
+  DECLINE: 'Decline',
+}
+
+/* WEB-33 / WEB-34: one agent's verdict (TEMP(AI-COMMITTEE): proposed values) */
+export const VERDICT_LABELS = { PASS: 'Pass', FLAG: 'Flag', FAIL: 'Fail' }

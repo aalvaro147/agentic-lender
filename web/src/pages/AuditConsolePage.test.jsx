@@ -1,4 +1,4 @@
-/* WEB-36: credit memorandum on the AI audit console */
+/* WEB-36: (credit memorandum) and WEB-32 to WEB-35 (agent committee) on the AI audit console */
 
 import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
@@ -67,11 +67,28 @@ describe('AuditConsolePage (WEB-36)', () => {
     expect(within(memo).getByText(/No credit memo yet/)).toBeInTheDocument()
   })
 
-  it('shows a labelled placeholder for the agent committee (WEB-32 to WEB-35, D7)', async () => {
+  it('shows the agent committee instead of a placeholder (WEB-32 to WEB-35)', async () => {
     openAs(orla, 'AL-2026-0148')
     const committee = await screen.findByRole('region', { name: 'Agent committee' })
 
-    expect(within(committee).getByText('Coming in WEB-32 to WEB-35')).toBeInTheDocument()
+    expect(within(committee).queryByText(/^Coming in WEB-/)).not.toBeInTheDocument()
+    const decision = within(committee).getByRole('group', { name: 'Committee decision' })
+    expect(within(decision).getByText('Approve with conditions')).toBeInTheDocument()
+    expect(within(committee).getAllByRole('article')).toHaveLength(4)
+  })
+
+  it('shows a broker the committee of their own client', async () => {
+    openAs(ciaran, 'AL-2026-0148') // Ciaran's client
+    const committee = await screen.findByRole('region', { name: 'Agent committee' })
+    expect(within(committee).getAllByRole('article')).toHaveLength(4)
+  })
+
+  it('explains that there is no committee before the AI has run', async () => {
+    openAs(orla, 'AL-2026-0146') // APPLIED
+    const committee = await screen.findByRole('region', { name: 'Agent committee' })
+    expect(
+      within(committee).getByText('The committee runs once the AI has assessed this application.'),
+    ).toBeInTheDocument()
   })
 
   it("shows a broker their own client's memo", async () => {

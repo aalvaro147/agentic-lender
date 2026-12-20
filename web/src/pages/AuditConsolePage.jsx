@@ -1,15 +1,14 @@
 /* AI audit console for one application (E4).
    Stories: WEB-36 (generated credit memorandum, shown in full).
-   WEB-32 to WEB-35 (agent outputs, committee decision, decision trails, model per agent)
-   wait for per-agent output from the AI engine, so they are a labelled placeholder (D7).
-   Same access as the loan file: another broker's application looks like an unknown ID (D5). */
+   Stories: WEB-36 (generated credit memorandum, shown in full), WEB-32 to WEB-35 (agent
+   committee: each agent's output, the committee decision, decision trails, model per agent). */
 
 import { Link, useParams } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import { ROLES } from '../auth/roles'
 import { useApplication } from '../hooks/useApplication'
 import { StatusBadge } from '../components/Badges'
-import { SectionPlaceholder } from '../components/LoanFileSections'
+import { AgentCommittee } from '../components/AgentCommittee'
 import { EMPTY, formatDate } from '../utils/format'
 
 export function AuditConsolePage() {
@@ -121,11 +120,7 @@ export function AuditConsolePage() {
         )}
       </section>
 
-      <SectionPlaceholder
-        title="Agent committee"
-        story="WEB-32 to WEB-35"
-        description="Each agent's output, the committee decision, the decision trail per agent and the model used. Waiting for per-agent output from the AI engine."
-      />
+      <AgentCommittee committee={file.committee} />
     </div>
   )
 }

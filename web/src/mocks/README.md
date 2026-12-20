@@ -36,6 +36,12 @@ inputs required by AL-AI.
   mock AI was run with: net income = annual gross / 12 (rounded down), expenses 0
   (AL-2026-0144: EUR 3,850) and monthly debt = `existingDebtMinorUnits`. With these, each
   AI disposable surplus equals income - expenses - debt - repayment to the cent.
+- **WEB-32 to WEB-35 committee:** the six AI-assessed applications also carry
+  `rationale`, `marketContext`, `committeeTrace` and `llmTelemetry` (real AI fields, PR
+  #26) and `committee` (proposed, `TEMP(AI-COMMITTEE)`). Verdicts and rationale follow
+  the AI engine's own thresholds (LTV 80% / 90%, LTI 4.5x, +200 bps stress) and match
+  each recommendation. Models follow `llm_routing.json`; AL-2026-0144's affordability
+  agent shows a cloud fallback with one error. Market summaries are marked "(mock)".
 - Hashes, token IDs and block numbers in `underwriterApproval`, `underwriterDecision`
   and `blockchainTx` are made-up SHA-256 values, not real transactions.
 

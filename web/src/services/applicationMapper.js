@@ -8,6 +8,7 @@
    Missing values become null (shown as "—"), never 0. */
 import { ROLES } from '../auth/roles'
 import { APPLICATION_SUBMITTED, EVENT_LABELS } from '../utils/statuses'
+import { toCommittee } from './committeeMapper'
 
 // TEMP(Q4-RISK): AL-Core and the AI engine have no risk tier yet (decision D3).
 // Until the AI returns one, the tier is derived from the AI recommendation.
@@ -158,6 +159,9 @@ export function toLoanFile(doc, usersById = {}) {
           isMock: ai.isMock === true,
         }
       : null,
+
+    // WEB-32 to WEB-35: the agent committee for the audit console (null until the AI has run)
+    committee: toCommittee(ai),
   }
 }
 

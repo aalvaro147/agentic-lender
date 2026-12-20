@@ -1,4 +1,4 @@
-/* WEB-26 / WEB-30 / WEB-31: loan file page */
+/* WEB-26 / WEB-30 / WEB-31 / WEB-28: loan file page */
 
 import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
@@ -50,13 +50,11 @@ describe('LoanFilePage', () => {
     expect(within(property).getByText('B2')).toBeInTheDocument()
   })
 
-  it('shows labelled placeholders for the sections still to build (D7)', async () => {
+  it('has no placeholders left: every section is built (D7, WEB-28)', async () => {
     openAs(orla, 'AL-2026-0148')
     await screen.findByRole('heading', { name: 'Aoife Murphy' })
 
-    const section = screen.getByRole('region', { name: 'Debt-to-income breakdown' })
-    expect(within(section).getByText('Coming in WEB-28')).toBeInTheDocument()
-    expect(screen.queryByText('Coming in WEB-31')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Coming in WEB-/)).not.toBeInTheDocument()
   })
 
   it('shows "—" and "Waiting for AI assessment" before the AI has run (D2)', async () => {
@@ -174,5 +172,36 @@ describe('LoanFilePage timeline (WEB-31)', () => {
 
     expect(items).toHaveLength(1)
     expect(items[0]).toContain('Application submitted')
+  })
+})
+
+describe('LoanFilePage debt-to-income breakdown (WEB-28)', () => {
+  const breakdown = () => screen.findByRole('region', { name: 'Debt-to-income breakdown' })
+  const valueOf = (section, label) => within(section).getByText(label).nextElementSibling
+
+  it('shows what makes up the DTI for an assessed application', async () => {
+    openAs(orla, 'AL-2026-0148')
+    const section = await breakdown()
+
+    expect(valueOf(section, 'Net monthly income (after tax)')).toHaveTextContent('\u20AC7,167')
+    expect(valueOf(section, 'Proposed repayment (AI)')).toHaveTextContent('\u20AC1,536')
+    expect(valueOf(section, 'Existing debt repayments')).toHaveTextContent('\u20AC250')
+    expect(valueOf(section, 'Total monthly debt payments')).toHaveTextContent('\u20AC1,786')
+    expect(valueOf(section, 'Debt-to-income (AI)')).toHaveTextContent('24.9%')
+    expect(valueOf(section, 'Disposable surplus (AI)')).toHaveTextContent('\u20AC5,381')
+    expect(within(section).getByText('Net monthly income, by use')).toBeInTheDocument()
+  })
+
+  it('shows the application figures but waits for the AI before it has run (D2)', async () => {
+    openAs(orla, 'AL-2026-0146')
+    const section = await breakdown()
+
+    expect(valueOf(section, 'Net monthly income (after tax)')).toHaveTextContent('\u20AC7,400')
+    expect(valueOf(section, 'Living expenses')).toHaveTextContent('\u20AC2,300')
+    expect(valueOf(section, 'Debt-to-income (AI)')).toHaveTextContent('\u2014')
+    expect(
+      within(section).getByText('The repayment, DTI and surplus appear after the AI assessment.'),
+    ).toBeInTheDocument()
+    expect(within(section).queryByText('Net monthly income, by use')).not.toBeInTheDocument()
   })
 })

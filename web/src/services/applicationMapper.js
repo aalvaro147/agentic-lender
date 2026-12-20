@@ -133,6 +133,19 @@ export function toLoanFile(doc, usersById = {}) {
       monthlyRepaymentMinorUnits: ai?.affordability?.monthlyRepaymentMinorUnits ?? null,
     },
 
+    // WEB-28: what makes up the DTI. Income, expenses and existing debt come from the
+    // application (AL-Core, contract section 4); the repayment, DTI and surplus are the
+    // AI's (D2). DTI = (new repayment + existing monthly debt) / net monthly income.
+    dtiBreakdown: {
+      netMonthlyIncomeMinorUnits: finance.netMonthlyIncomeMinorUnits ?? null,
+      monthlyRepaymentMinorUnits: row.monthlyRepaymentMinorUnits,
+      existingMonthlyDebtMinorUnits:
+        finance.existingMonthlyDebtMinorUnits ?? finance.existingDebtMinorUnits ?? null,
+      monthlyExpensesMinorUnits: finance.monthlyExpensesMinorUnits ?? null,
+      dtiBps: row.dtiBps,
+      disposableSurplusMinorUnits: row.disposableSurplusMinorUnits,
+    },
+
     // WEB-31: when the AI finished, for the timeline until the AI writes an audit log
     aiAssessedAt: toIsoString(ai?.createdAt),
 

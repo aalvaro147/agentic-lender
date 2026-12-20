@@ -189,23 +189,36 @@ same way.
 
 ### Collateral and loan structure (`toLoanFile`, WEB-27, WEB-29)
 
-| Field                                      | Source                                                                      | Missing →    |
-| ------------------------------------------ | --------------------------------------------------------------------------- | ------------ |
-| `collateral.askingPriceMinorUnits`         | `propertySpecs.askingPriceMinorUnits`                                       | `null`       |
-| `collateral.valuationMinorUnits`           | `aiAssessment.valuation.estimatedValueMinorUnits`                           | `null` (D10) |
-| `collateral.valuationModelVersion`         | `aiAssessment.valuation.modelVersion`                                       | `null`       |
-| `collateral.isMockValuation`               | `aiAssessment.isMock === true`                                              | `false`      |
-| `collateral.ltvBps`                        | `aiAssessment.valuation.ltvBps` (same as the pipeline row)                  | `null`       |
-| `loanStructure.purchasePriceMinorUnits`    | `propertySpecs.askingPriceMinorUnits`                                       | `null`       |
-| `loanStructure.depositMinorUnits`          | `financialSpecs.depositMinorUnits`                                          | `null`       |
-| `loanStructure.loanAmountMinorUnits`       | explicit requested principal; legacy fallback is asking price − deposit    | `null`       |
-| `loanStructure.termMonths`                 | `financialSpecs.requestedTermMonths`                                        | `null`       |
-| `loanStructure.aprBps`                     | `aiAssessment.affordability.aprBps` (`TEMP(AI-FIELDS)`)                     | `null`       |
-| `loanStructure.monthlyRepaymentMinorUnits` | `aiAssessment.affordability.monthlyRepaymentMinorUnits` (`TEMP(AI-FIELDS)`) | `null`       |
+| Field                                        | Source                                                                      | Missing →    |
+| -------------------------------------------- | --------------------------------------------------------------------------- | ------------ |
+| `collateral.askingPriceMinorUnits`           | `propertySpecs.askingPriceMinorUnits`                                       | `null`       |
+| `collateral.valuationMinorUnits`             | `aiAssessment.valuation.estimatedValueMinorUnits`                           | `null` (D10) |
+| `collateral.valuationModelVersion`           | `aiAssessment.valuation.modelVersion`                                       | `null`       |
+| `collateral.isMockValuation`                 | `aiAssessment.isMock === true`                                              | `false`      |
+| `collateral.ltvBps`                          | `aiAssessment.valuation.ltvBps` (same as the pipeline row)                  | `null`       |
+| `loanStructure.purchasePriceMinorUnits`      | `propertySpecs.askingPriceMinorUnits`                                       | `null`       |
+| `loanStructure.depositMinorUnits`            | `financialSpecs.depositMinorUnits`                                          | `null`       |
+| `loanStructure.loanAmountMinorUnits`         | explicit requested principal; legacy fallback is asking price − deposit     | `null`       |
+| `loanStructure.termMonths`                   | `financialSpecs.requestedTermMonths`                                        | `null`       |
+| `loanStructure.aprBps`                       | `aiAssessment.affordability.aprBps` (`TEMP(AI-FIELDS)`)                     | `null`       |
+| `loanStructure.monthlyRepaymentMinorUnits`   | `aiAssessment.affordability.monthlyRepaymentMinorUnits` (`TEMP(AI-FIELDS)`) | `null`       |
+| `dtiBreakdown.netMonthlyIncomeMinorUnits`    | `financialSpecs.netMonthlyIncomeMinorUnits`                                 | `null`       |
+| `dtiBreakdown.monthlyRepaymentMinorUnits`    | `aiAssessment.affordability.monthlyRepaymentMinorUnits`                     | `null` (D2)  |
+| `dtiBreakdown.existingMonthlyDebtMinorUnits` | `existingMonthlyDebtMinorUnits`, else `existingDebtMinorUnits`              | `null`       |
+| `dtiBreakdown.monthlyExpensesMinorUnits`     | `financialSpecs.monthlyExpensesMinorUnits`                                  | `null`       |
+| `dtiBreakdown.dtiBps`                        | `aiAssessment.affordability.dtiBps` (same as the pipeline row)              | `null` (D2)  |
+| `dtiBreakdown.disposableSurplusMinorUnits`   | `aiAssessment.affordability.disposableSurplusMinorUnits`                    | `null` (D2)  |
 
 AL-Web calculates only the difference between asking price and valuation (in cents and as
 a share of the valuation) and the deposit as a share of the purchase price. It does not
 calculate LTV (D8).
+
+**DTI breakdown (WEB-28):** the card lists net monthly income, the AI's proposed
+repayment, existing debt repayments and their total, the AI's DTI, living expenses and
+the AI's disposable surplus, with a bar of income by use (values also as text). AL-Web
+only adds the repayment and existing debt for the total; it does not calculate the DTI
+(D2). Applications without `netMonthlyIncomeMinorUnits` (older than #22) say the income
+is not recorded.
 
 ### Credit memorandum (`toLoanFile`, WEB-36)
 
@@ -436,7 +449,6 @@ Resolved:
 
 | Tag                   | What is temporary                                                  | Files                                                                                                                   | Permanent when                             |
 | --------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `TEMP(Q2-PERIOD)`     | mock income annual, mock debt monthly                              | `mocks/README.md`                                                                                                       | Q2 answered                                |
 | `TEMP(Q3-NAMES)`      | names from `users/{uid}`; mock mode shows them to brokers          | `services/applicationMapper.js`, `services/applicationService.js`                                                       | Q3 answered                                |
 | `TEMP(Q4-RISK)`       | risk tier derived from the recommendation (D3)                     | `services/applicationMapper.js`, `utils/statuses.js`                                                                    | Q4 answered                                |
 | `TEMP(AI-FIELDS)`     | `affordability.dtiBps`, `loanToIncomeMultiple` names               | `services/applicationMapper.js`                                                                                         | AI's Core-aligned version merged           |
@@ -468,3 +480,4 @@ Details and temporary notes: `web/src/mocks/README.md`.
 | v0.9    | 03 Dec 2026 | Resolve Q1, Q2, Q3, Q5 (`borrowerName`, periods, `baseAprBps`); document `/funding` and `/closure` |
 | v0.10   | 05 Dec 2026 | Loan file timeline from `audit_logs` (WEB-31); decision D14; `TEMP(AI-AUDIT)`                   |
 | v0.11   | 17 Dec 2026 | Stress test: unaffordable under the shock (WEB-38), CSV export (WEB-41)                         |
+| v0.12   | 17 Dec 2026 | Loan file DTI breakdown (WEB-28); `TEMP(Q2-PERIOD)` removed (Q2 answered)                       |

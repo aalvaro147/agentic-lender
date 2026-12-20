@@ -2,21 +2,22 @@
    Stories: WEB-26 (open from the pipeline; unknown ID → "not found"),
    WEB-30 (property specification), WEB-27 (collateral), WEB-29 (loan structure),
    WEB-15 (brokers cannot open other brokers' files), WEB-36 (link to the AI audit console),
-   WEB-31 (timeline of status changes).
+   WEB-31 (timeline of status changes), WEB-28 (debt-to-income breakdown).
    Decisions: D5 (another broker's file looks exactly like an unknown ID),
-   D7 (labelled placeholders for sections built in later stories). */
+   D7 (labelled placeholders for sections built in later stories; none left since WEB-28). */
 
 import { Link, useParams } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import { ROLES } from '../auth/roles'
 import { useApplication } from '../hooks/useApplication'
 import { RiskBadge, StatusBadge } from '../components/Badges'
-import { KeyFigure, PropertyCard, SectionPlaceholder } from '../components/LoanFileSections'
+import { KeyFigure, PropertyCard } from '../components/LoanFileSections'
 import { EMPTY, formatBps, formatCents, formatDate, formatMultiple } from '../utils/format'
 import { CollateralCard } from '../components/CollateralCard'
 import { LoanStructureCard } from '../components/LoanStructureCard'
 import { StatusTimeline } from '../components/StatusTimeline'
 import { useApplicationEvents } from '../hooks/useApplicationEvents'
+import { DtiBreakdownCard } from '../components/DtiBreakdownCard'
 
 const WAITING_FOR_AI = 'Waiting for AI assessment'
 
@@ -143,11 +144,7 @@ export function LoanFilePage() {
         {/* Left column */}
         <div className="flex flex-col gap-6 lg:col-span-2">
           <CollateralCard collateral={file.collateral} />
-          <SectionPlaceholder
-            title="Debt-to-income breakdown"
-            story="WEB-28"
-            description="Income, proposed repayment and existing debts that make up the DTI."
-          />
+          <DtiBreakdownCard breakdown={file.dtiBreakdown} />
         </div>
 
         {/* Right column */}

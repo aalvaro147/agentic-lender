@@ -394,3 +394,45 @@ describe('toPipelineRow AI stress results (WEB-38)', () => {
     expect(toPipelineRow(APPLIED).disposableSurplusMinorUnits).toBeNull()
   })
 })
+
+describe('toLoanFile dtiBreakdown (WEB-28)', () => {
+  it('takes income, expenses and debt from the application and the rest from the AI', () => {
+    const withInputs = {
+      ...DELIBERATED,
+      financialSpecs: {
+        ...DELIBERATED.financialSpecs,
+        netMonthlyIncomeMinorUnits: 716666,
+        monthlyExpensesMinorUnits: 0,
+        existingMonthlyDebtMinorUnits: 25000,
+      },
+      aiAssessment: {
+        ...DELIBERATED.aiAssessment,
+        affordability: {
+          dtiBps: 2491,
+          monthlyRepaymentMinorUnits: 153573,
+          disposableSurplusMinorUnits: 538093,
+        },
+      },
+    }
+
+    expect(toLoanFile(withInputs).dtiBreakdown).toEqual({
+      netMonthlyIncomeMinorUnits: 716666,
+      monthlyRepaymentMinorUnits: 153573,
+      existingMonthlyDebtMinorUnits: 25000,
+      monthlyExpensesMinorUnits: 0,
+      dtiBps: 2491,
+      disposableSurplusMinorUnits: 538093,
+    })
+  })
+
+  it('falls back to existingDebtMinorUnits and leaves unknown values null (legacy, D2)', () => {
+    expect(toLoanFile(APPLIED).dtiBreakdown).toEqual({
+      netMonthlyIncomeMinorUnits: null, // not recorded on this older application
+      monthlyRepaymentMinorUnits: null,
+      existingMonthlyDebtMinorUnits: 0,
+      monthlyExpensesMinorUnits: null,
+      dtiBps: null,
+      disposableSurplusMinorUnits: null,
+    })
+  })
+})

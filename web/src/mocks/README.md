@@ -30,6 +30,12 @@ inputs required by AL-AI.
   that much higher, so one application becomes unaffordable: surplus EUR 116.72 at
   +100 bps, -EUR 126.47 at +200 bps and -EUR 382.30 at +300 bps. Its credit memo
   text was updated to match. Repayments, DTI and the other figures are unchanged.
+- **WEB-28 inputs:** the six AI-assessed applications also carry the AI's financial
+  inputs (`loanAmountMinorUnits`, `netMonthlyIncomeMinorUnits`,
+  `monthlyExpensesMinorUnits`, `existingMonthlyDebtMinorUnits`), set to the values the
+  mock AI was run with: net income = annual gross / 12 (rounded down), expenses 0
+  (AL-2026-0144: EUR 3,850) and monthly debt = `existingDebtMinorUnits`. With these, each
+  AI disposable surplus equals income - expenses - debt - repayment to the cent.
 - Hashes, token IDs and block numbers in `underwriterApproval`, `underwriterDecision`
   and `blockchainTx` are made-up SHA-256 values, not real transactions.
 

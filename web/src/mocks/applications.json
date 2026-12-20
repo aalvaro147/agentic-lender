@@ -8,6 +8,10 @@
       "grossIncomeMinorUnits": 8600000,
       "existingDebtMinorUnits": 25000,
       "depositMinorUnits": 5300000,
+      "loanAmountMinorUnits": 34200000,
+      "netMonthlyIncomeMinorUnits": 716666,
+      "monthlyExpensesMinorUnits": 0,
+      "existingMonthlyDebtMinorUnits": 25000,
       "requestedTermMonths": 360
     },
     "propertySpecs": {
@@ -78,6 +82,10 @@
       "grossIncomeMinorUnits": 9200000,
       "existingDebtMinorUnits": 0,
       "depositMinorUnits": 6700000,
+      "loanAmountMinorUnits": 26800000,
+      "netMonthlyIncomeMinorUnits": 766666,
+      "monthlyExpensesMinorUnits": 0,
+      "existingMonthlyDebtMinorUnits": 0,
       "requestedTermMonths": 360
     },
     "propertySpecs": {
@@ -189,6 +197,10 @@
       "grossIncomeMinorUnits": 7400000,
       "existingDebtMinorUnits": 15000,
       "depositMinorUnits": 9000000,
+      "loanAmountMinorUnits": 21500000,
+      "netMonthlyIncomeMinorUnits": 616666,
+      "monthlyExpensesMinorUnits": 0,
+      "existingMonthlyDebtMinorUnits": 15000,
       "requestedTermMonths": 300
     },
     "propertySpecs": {
@@ -274,6 +286,10 @@
       "grossIncomeMinorUnits": 7900000,
       "existingDebtMinorUnits": 60000,
       "depositMinorUnits": 2200000,
+      "loanAmountMinorUnits": 39800000,
+      "netMonthlyIncomeMinorUnits": 658333,
+      "monthlyExpensesMinorUnits": 385000,
+      "existingMonthlyDebtMinorUnits": 60000,
       "requestedTermMonths": 360
     },
     "propertySpecs": {
@@ -344,6 +360,10 @@
       "grossIncomeMinorUnits": 7100000,
       "existingDebtMinorUnits": 0,
       "depositMinorUnits": 6200000,
+      "loanAmountMinorUnits": 18600000,
+      "netMonthlyIncomeMinorUnits": 591666,
+      "monthlyExpensesMinorUnits": 0,
+      "existingMonthlyDebtMinorUnits": 0,
       "requestedTermMonths": 300
     },
     "propertySpecs": {
@@ -455,6 +475,10 @@
       "grossIncomeMinorUnits": 6000000,
       "existingDebtMinorUnits": 35000,
       "depositMinorUnits": 3500000,
+      "loanAmountMinorUnits": 31000000,
+      "netMonthlyIncomeMinorUnits": 500000,
+      "monthlyExpensesMinorUnits": 0,
+      "existingMonthlyDebtMinorUnits": 35000,
       "requestedTermMonths": 360
     },
     "propertySpecs": {

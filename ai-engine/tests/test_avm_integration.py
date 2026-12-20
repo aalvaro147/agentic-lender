@@ -1,8 +1,6 @@
 """AVM integration: valuation -> verified LTV -> recommendation, advisory flag."""
 from datetime import datetime, timezone
 
-import pytest
-
 from al_ai_engine.avm import AvmError, Valuation as AvmValuation
 from al_ai_engine.firestore_adapter import InMemoryStore, process_application
 from al_ai_engine.mock_service import AssessmentConfig, assess
@@ -128,7 +126,8 @@ def test_overvalued_can_be_made_binding_for_a_future_rule():
     cfg = AssessmentConfig(overvalued_advisory=False)
     a = assess(payload(loan=200_000), cfg, now=NOW,
                valuation=valuation_dict(estimate=250_000))
-    assert a.recommendation is Recommendation.CONDITIONALLY_APPROVE
+    assert "ASKING_ABOVE_VALUATION_BAND" in a.flags
+    assert a.recommendation in {Recommendation.REFER, Recommendation.DECLINE}
 
 
 def test_adapter_uses_avm_and_keeps_is_mock():

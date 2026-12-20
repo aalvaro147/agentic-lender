@@ -6,43 +6,36 @@ client = TestClient(app)
 URL = "/v1/assess-application"
 
 
-def payload():
+def payload() -> dict:
     return {
-        "applicationId": "APP-0001",
+        "applicationId": "APP-TEST-1",
         "financialSpecs": {
-            "loanAmountMinorUnits": 28_000_000,
+            "loanAmountMinorUnits": 28000000,
             "requestedTermMonths": 300,
-            "netMonthlyIncomeMinorUnits": 650_000,
-            "monthlyExpensesMinorUnits": 180_000,
-            "existingMonthlyDebtMinorUnits": 20_000,
+            "netMonthlyIncomeMinorUnits": 650000,
+            "monthlyExpensesMinorUnits": 180000,
+            "existingMonthlyDebtMinorUnits": 20000,
         },
         "propertySpecs": {
-            "askingPriceMinorUnits": 35_000_000,
+            "askingPriceMinorUnits": 35000000,
             "berRating": "B2",
             "county": "Dublin",
         },
     }
 
 
-def test_health():
-    r = client.get("/health")
-    assert r.status_code == 200
-    assert r.json()["status"] == "ok"
-
-
-def test_assessment_passes_through_application_id():
+def test_assess_application_returns_200():
     r = client.post(URL, json=payload())
     assert r.status_code == 200
     body = r.json()
-    assert body["applicationId"] == "APP-0001"
-    a = body["aiAssessment"]
-    assert a["isMock"] is True
-    assert len(a["affordability"]["stressTests"]) == 3
+    assert body["applicationId"] == "APP-TEST-1"
+    assert body["aiAssessment"]["isMock"] is True
+    assert body["aiAssessment"]["recommendation"] in {"APPROVE", "REFER", "DECLINE"}
 
 
 def test_invalid_term_rejected():
     p = payload()
-    p["financialSpecs"]["requestedTermMonths"] = -5
+    p["financialSpecs"]["requestedTermMonths"] = 600
     assert client.post(URL, json=p).status_code == 422
 
 

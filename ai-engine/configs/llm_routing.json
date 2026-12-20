@@ -1,0 +1,55 @@
+{
+  "default_fallback_chain": [
+    "ollama_local",
+    "cloud_primary",
+    "cloud_secondary",
+    "deterministic"
+  ],
+  "provider_default_models": {
+    "cloud_primary": "gpt-4o-mini",
+    "cloud_secondary": "claude-3-5-haiku-latest",
+    "ollama_local": "qwen2.5:7b",
+    "deterministic": "rules-v1"
+  },
+  "agents": {
+    "valuation_reviewer": {
+      "primary": "ollama_local",
+      "model": "qwen2.5:7b",
+      "fallbacks": [
+        "cloud_primary",
+        "cloud_secondary",
+        "deterministic"
+      ],
+      "fallback_models": {
+        "cloud_primary": "gpt-4o-mini",
+        "cloud_secondary": "claude-3-5-haiku-latest"
+      }
+    },
+    "credit_committee": {
+      "primary": "cloud_primary",
+      "model": "gpt-4o-mini",
+      "fallbacks": [
+        "cloud_secondary",
+        "ollama_local",
+        "deterministic"
+      ],
+      "fallback_models": {
+        "cloud_secondary": "claude-3-5-haiku-latest",
+        "ollama_local": "qwen2.5:7b"
+      }
+    },
+    "memo_writer": {
+      "primary": "cloud_secondary",
+      "model": "claude-3-5-haiku-latest",
+      "fallbacks": [
+        "ollama_local",
+        "cloud_primary",
+        "deterministic"
+      ],
+      "fallback_models": {
+        "ollama_local": "qwen2.5:7b",
+        "cloud_primary": "gpt-4o-mini"
+      }
+    }
+  }
+}

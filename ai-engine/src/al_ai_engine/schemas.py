@@ -20,6 +20,7 @@ class BerRating(str, Enum):
 
 class Recommendation(str, Enum):
     APPROVE = "APPROVE"
+    CONDITIONALLY_APPROVE = "CONDITIONALLY_APPROVE"
     REFER = "REFER"
     DECLINE = "DECLINE"
 
@@ -67,21 +68,46 @@ class Valuation(BaseModel):
     targetMeaning: str | None = None
 
 
+class StressTest(BaseModel):
+    rateIncreaseBps: int
+    aprBps: int
+    monthlyRepaymentMinorUnits: int
+    disposableSurplusMinorUnits: int
+
+
 class Affordability(BaseModel):
     baseAprBps: int
     aprBps: int
     monthlyRepaymentMinorUnits: int
     dtiBps: int
-    netDisposableIncomeMinorUnits: int
+    netDisposableIncomeMinorUnits: int = 0
+    disposableSurplusMinorUnits: int | None = None
+    loanToIncomeMultiple: float | None = None
+    stressTests: list[StressTest] = Field(default_factory=list)
+    assumptions: list[str] = Field(default_factory=list)
+
+
+class MarketSource(BaseModel):
+    title: str
+    url: str
+
+
+class MarketContext(BaseModel):
+    centralBankRateSummary: str = ""
+    mortgageBenchmarkSummary: str = ""
+    sources: list[MarketSource] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
 
 
 class AiAssessment(BaseModel):
     recommendation: Recommendation
-    confidence: float = Field(ge=0.0, le=1.0)
-    rationale: list[str]
+    confidence: float = Field(default=0.75, ge=0.0, le=1.0)
+    rationale: list[str] = Field(default_factory=list)
     creditMemo: str
     valuation: Valuation
     affordability: Affordability
+    marketContext: MarketContext | None = None
+    committeeTrace: list[str] = Field(default_factory=list)
     flags: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     modelVersion: str

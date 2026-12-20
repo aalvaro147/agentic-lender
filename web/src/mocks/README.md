@@ -25,6 +25,11 @@ inputs required by AL-AI.
   mock outputs, not assessments of the newly explicit `APPLIED` input fields.
   The `APPLIED` examples' net income and expenses are synthetic values supplied
   directly for mock use; they are not derived from annual gross income.
+- **WEB-38 demo case:** AL-2026-0144's AI disposable surplus (now and in its three
+  `stressTests`) was lowered by EUR 3,850 a month, as if its monthly expenses were
+  that much higher, so one application becomes unaffordable: surplus EUR 116.72 at
+  +100 bps, -EUR 126.47 at +200 bps and -EUR 382.30 at +300 bps. Its credit memo
+  text was updated to match. Repayments, DTI and the other figures are unchanged.
 - Hashes, token IDs and block numbers in `underwriterApproval`, `underwriterDecision`
   and `blockchainTx` are made-up SHA-256 values, not real transactions.
 

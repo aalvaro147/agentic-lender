@@ -77,6 +77,13 @@ export function toPipelineRow(doc, usersById = {}) {
     termMonths: doc.financialSpecs?.requestedTermMonths ?? null,
     aprBps: ai?.affordability?.aprBps ?? null,
     monthlyRepaymentMinorUnits: ai?.affordability?.monthlyRepaymentMinorUnits ?? null,
+    // WEB-38: the AI's disposable surplus now and in each of its stress tests
+    // (+100/+200/+300 bps). Negative surplus = unaffordable (contract section 5).
+    disposableSurplusMinorUnits: ai?.affordability?.disposableSurplusMinorUnits ?? null,
+    aiStressTests: (ai?.affordability?.stressTests ?? []).map((test) => ({
+      rateIncreaseBps: test.rateIncreaseBps,
+      disposableSurplusMinorUnits: test.disposableSurplusMinorUnits ?? null,
+    })),
     recommendation,
     riskTier: RISK_BY_RECOMMENDATION[recommendation] ?? null,
 

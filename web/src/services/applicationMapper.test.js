@@ -64,6 +64,8 @@ describe('toPipelineRow', () => {
       termMonths: 360,
       aprBps: null, // this sample has no aprBps or repayment from the AI
       monthlyRepaymentMinorUnits: null,
+      disposableSurplusMinorUnits: null, // nor a surplus or stress tests (WEB-38)
+      aiStressTests: [],
       recommendation: 'CONDITIONALLY_APPROVE',
       riskTier: 'medium',
       submittedAt: '2026-10-08T09:30:00Z',
@@ -363,5 +365,32 @@ describe('toLoanFile aiAssessedAt (WEB-31)', () => {
   it('keeps the AI createdAt, or null before the AI has run', () => {
     expect(toLoanFile(DELIBERATED, USERS).aiAssessedAt).toBe('2026-10-08T10:00:00Z')
     expect(toLoanFile(APPLIED, USERS).aiAssessedAt).toBeNull()
+  })
+})
+
+describe('toPipelineRow AI stress results (WEB-38)', () => {
+  it('keeps the AI surplus now and per stress test, and nothing before the AI has run', () => {
+    const withStress = {
+      ...DELIBERATED,
+      aiAssessment: {
+        ...DELIBERATED.aiAssessment,
+        affordability: {
+          disposableSurplusMinorUnits: 34613,
+          stressTests: [
+            { rateIncreaseBps: 100, aprBps: 450, disposableSurplusMinorUnits: 11672 },
+            { rateIncreaseBps: 200, aprBps: 550, disposableSurplusMinorUnits: -12647 },
+          ],
+        },
+      },
+    }
+    const row = toPipelineRow(withStress)
+
+    expect(row.disposableSurplusMinorUnits).toBe(34613)
+    expect(row.aiStressTests).toEqual([
+      { rateIncreaseBps: 100, disposableSurplusMinorUnits: 11672 },
+      { rateIncreaseBps: 200, disposableSurplusMinorUnits: -12647 },
+    ])
+    expect(toPipelineRow(APPLIED).aiStressTests).toEqual([])
+    expect(toPipelineRow(APPLIED).disposableSurplusMinorUnits).toBeNull()
   })
 })

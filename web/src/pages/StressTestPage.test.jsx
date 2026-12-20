@@ -1,13 +1,20 @@
-/* WEB-37 (interest-rate shock), WEB-39 (market downturn) and WEB-40 (before/after bars)
-   on the stress test page
+/* WEB-37 (interest-rate shock), WEB-39 (market downturn), WEB-40 (before/after bars),
+   WEB-38 (unaffordable under the shock) and WEB-41 (CSV export) on the stress test page
    (mock mode: 8 applications, 4 in the active portfolio - AL-2026-0148, 0147, 0145, 0144) */
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { AuthContext } from '../auth/AuthContext'
 import { StressTestPage } from './StressTestPage'
+import { downloadCsv } from '../utils/csv'
+
+// WEB-41: the download itself is tested in csv.test.js; here we check what is downloaded
+vi.mock('../utils/csv', async (importOriginal) => ({
+  ...(await importOriginal()),
+  downloadCsv: vi.fn(),
+}))
 
 const orla = { uid: 'mock-underwriter-01', role: 'underwriter', displayName: 'Orla Hennessy' }
 
@@ -176,5 +183,88 @@ describe('StressTestPage before/after bars (WEB-40)', () => {
 
     await setValueFall(user, '0')
     expect(within(chartItem(ltv, 'AL-2026-0144')).getByText('Simulated: 97.7%')).toBeInTheDocument()
+  })
+})
+
+describe('StressTestPage unaffordable under the shock (WEB-38)', () => {
+  it('counts and marks the applications the AI finds unaffordable at +200 bps', () => {
+    renderPage()
+
+    expect(
+      within(shockSection()).getByText(/applications become unaffordable at \+200 bps/),
+    ).toHaveTextContent('1 of 4 applications become unaffordable at +200 bps')
+    const rachel = shockRowFor('AL-2026-0144')
+    expect(within(rachel).getByText('Unaffordable')).toBeInTheDocument()
+    expect(within(rachel).getByText('-\u20AC126')).toBeInTheDocument() // AI surplus
+    expect(within(shockRowFor('AL-2026-0148')).getByText('Affordable')).toBeInTheDocument()
+  })
+
+  it('updates with the slider: none at +100, one at +300', () => {
+    renderPage()
+
+    moveSlider(100)
+    expect(within(shockSection()).getByText(/become unaffordable/)).toHaveTextContent(
+      '0 of 4 applications become unaffordable at +100 bps',
+    )
+    expect(within(shockSection()).queryByText('Unaffordable')).not.toBeInTheDocument()
+
+    moveSlider(300)
+    expect(within(shockSection()).getByText(/become unaffordable/)).toHaveTextContent(
+      '1 of 4 applications become unaffordable at +300 bps',
+    )
+  })
+
+  it('explains that the AI result exists only at +100, +200 and +300 bps', () => {
+    renderPage()
+    moveSlider(225)
+
+    expect(
+      within(shockSection()).getByText(/AI stress tests at \+100, \+200, \+300 bps/),
+    ).toBeInTheDocument()
+    expect(within(shockSection()).queryByText('Unaffordable')).not.toBeInTheDocument()
+    expect(within(shockSection()).queryByText('Affordable')).not.toBeInTheDocument()
+  })
+})
+
+describe('StressTestPage CSV export (WEB-41)', () => {
+  beforeEach(() => vi.mocked(downloadCsv).mockClear())
+
+  it('downloads the rate-shock results at the current shock', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(
+      screen.getByRole('button', { name: 'Download interest-rate shock results as CSV' }),
+    )
+
+    expect(downloadCsv).toHaveBeenCalledTimes(1)
+    const [fileName, csv] = vi.mocked(downloadCsv).mock.calls[0]
+    expect(fileName).toMatch(/^stress-test-rate-shock-200bps-\d{4}-\d{2}-\d{2}\.csv$/)
+    const lines = csv.trimEnd().split('\r\n')
+    expect(lines).toHaveLength(5) // header + the 4 active applications
+    expect(lines.find((line) => line.startsWith('AL-2026-0144'))).toMatch(/,-126\.47,No$/)
+  })
+
+  it('downloads the downturn results at the current value fall', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await setValueFall(user, '20')
+    await user.click(
+      screen.getByRole('button', { name: 'Download market downturn results as CSV' }),
+    )
+
+    const [fileName, csv] = vi.mocked(downloadCsv).mock.calls[0]
+    expect(fileName).toMatch(/^stress-test-downturn-20pct-/)
+    expect(csv).toContain('AI LTV now (%),Simulated LTV (%)')
+    expect(csv.trimEnd().split('\r\n')).toHaveLength(5)
+  })
+
+  it('offers no downturn download while the value fall is not valid', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await setValueFall(user, '60')
+
+    expect(
+      screen.queryByRole('button', { name: 'Download market downturn results as CSV' }),
+    ).not.toBeInTheDocument()
   })
 })

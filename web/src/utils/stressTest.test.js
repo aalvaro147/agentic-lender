@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
+  AI_STRESS_LEVELS_BPS,
+  downturnEffect,
+  findUnaffordable,
   isValidValueFall,
   monthlyRepaymentMinorUnits,
   simulateDownturn,
@@ -156,5 +159,67 @@ describe('simulateRateShock (WEB-37)', () => {
     expect(result.totalSimulatedMinorUnits).toBe(173286)
     expect(result.missingInputs).toBe(1)
     expect(result.rows[1].simulatedRepaymentMinorUnits).toBeNull()
+  })
+})
+
+describe('downturnEffect (WEB-39, used by WEB-41)', () => {
+  it('describes the effect in words, negative equity first', () => {
+    expect(downturnEffect({ negativeEquity: true, movesUpBand: true })).toBe('Negative equity')
+    expect(downturnEffect({ negativeEquity: false, movesUpBand: true })).toBe('Higher LTV band')
+    expect(downturnEffect({ negativeEquity: false, movesUpBand: false })).toBe('No band change')
+  })
+})
+
+describe('findUnaffordable (WEB-38)', () => {
+  const stressed = (id, surplusAt200) => ({
+    id,
+    aiStressTests: [
+      { rateIncreaseBps: 100, disposableSurplusMinorUnits: 5000 },
+      { rateIncreaseBps: 200, disposableSurplusMinorUnits: surplusAt200 },
+    ],
+  })
+
+  it('marks an application unaffordable when its AI surplus is negative at that shock', () => {
+    const result = findUnaffordable([stressed('A', -1), stressed('B', 120)], 200)
+
+    expect(result.unaffordable).toBe(1)
+    expect(result.rows.map((r) => [r.id, r.stressedSurplusMinorUnits, r.unaffordable])).toEqual([
+      ['A', -1, true],
+      ['B', 120, false],
+    ])
+  })
+
+  it('treats a zero surplus as break-even, not unaffordable', () => {
+    expect(findUnaffordable([stressed('A', 0)], 200).rows[0].unaffordable).toBe(false)
+  })
+
+  it('counts applications without an AI result for that shock separately', () => {
+    const result = findUnaffordable([stressed('A', -1), { id: 'B', aiStressTests: [] }], 200)
+    expect(result.unaffordable).toBe(1)
+    expect(result.noAiResult).toBe(1)
+    expect(result.rows[1]).toMatchObject({ stressedSurplusMinorUnits: null, unaffordable: null })
+  })
+
+  it('has no result between the AI levels (+100, +200, +300 bps only)', () => {
+    expect(AI_STRESS_LEVELS_BPS).toEqual([100, 200, 300])
+    expect(findUnaffordable([stressed('A', -1)], 225)).toBeNull()
+    expect(findUnaffordable([stressed('A', -1)], 100).unaffordable).toBe(0)
+  })
+
+  it('finds the mock demo case: AL-2026-0144 unaffordable at +200 and +300, not +100', () => {
+    const rows = mockApplications
+      .filter((a) => a.aiAssessment)
+      .map((a) => ({
+        id: a.applicationId,
+        aiStressTests: a.aiAssessment.affordability.stressTests,
+      }))
+    const ids = (bps) =>
+      findUnaffordable(rows, bps)
+        .rows.filter((r) => r.unaffordable)
+        .map((r) => r.id)
+
+    expect(ids(100)).toEqual([])
+    expect(ids(200)).toEqual(['AL-2026-0144'])
+    expect(ids(300)).toEqual(['AL-2026-0144'])
   })
 })

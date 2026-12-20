@@ -67,6 +67,92 @@
           "Borrowing cap and LTV limits are placeholders, not regulatory rules."
         ]
       },
+      "rationale": ["LTV above conditional threshold"],
+      "marketContext": {
+        "centralBankRateSummary": "ECB deposit facility rate used as the policy-rate baseline (mock).",
+        "mortgageBenchmarkSummary": "Irish new-mortgage interest rates used as the benchmark (mock).",
+        "sources": [
+          {
+            "title": "European Central Bank",
+            "url": "https://www.ecb.europa.eu"
+          },
+          {
+            "title": "Central Bank of Ireland",
+            "url": "https://www.centralbank.ie"
+          }
+        ],
+        "warnings": []
+      },
+      "committeeTrace": [
+        "ValuationAgent",
+        "AffordabilityAgent",
+        "MarketSearchAgent",
+        "StrategistAgent"
+      ],
+      "llmTelemetry": {
+        "valuation_reviewer": {
+          "provider": "ollama_local",
+          "model": "qwen2.5:7b",
+          "fallbackUsed": false,
+          "errorCount": 0
+        },
+        "credit_committee": {
+          "provider": "cloud_primary",
+          "model": "gpt-4o-mini",
+          "fallbackUsed": false,
+          "errorCount": 0
+        },
+        "memo_writer": {
+          "provider": "cloud_secondary",
+          "model": "claude-3-5-haiku-latest",
+          "fallbackUsed": false,
+          "errorCount": 0
+        }
+      },
+      "committee": [
+        {
+          "agent": "ValuationAgent",
+          "verdict": "FLAG",
+          "summary": "Property valued at EUR 383,150; LTV 89.3%.",
+          "findings": [
+            "Estimated value EUR 383,150 (mock-0.2)",
+            "Asking price EUR 395,000 is 3.1% above the estimate",
+            "LTV 89.3% on the lower of asking price and estimate",
+            "Above the 80.0% conditional LTV threshold"
+          ]
+        },
+        {
+          "agent": "AffordabilityAgent",
+          "verdict": "PASS",
+          "summary": "Repayment EUR 1,536 a month; DTI 24.9%.",
+          "findings": [
+            "Repayment EUR 1,536 a month at 3.50%",
+            "Debt-to-income 24.9%",
+            "Loan-to-income 3.98x (within the 4.5x cap)",
+            "Disposable surplus EUR 5,381 a month",
+            "+200 bps stress test: surplus EUR 4,975 a month"
+          ]
+        },
+        {
+          "agent": "MarketSearchAgent",
+          "verdict": "PASS",
+          "summary": "Market context gathered; no change to the assessment.",
+          "findings": [
+            "ECB policy rate used as the baseline",
+            "Irish mortgage rate benchmark used for comparison",
+            "Context only: no policy test applied"
+          ]
+        },
+        {
+          "agent": "StrategistAgent",
+          "verdict": "FLAG",
+          "summary": "Recommends CONDITIONALLY_APPROVE.",
+          "findings": [
+            "Weighed: LTV above conditional threshold",
+            "Recommendation: CONDITIONALLY_APPROVE"
+          ]
+        }
+      ],
       "creditMemo": "MOCK credit memo. Qualitative assessment for human underwriter review. Recommendation: CONDITIONALLY_APPROVE (LTV above conditional threshold). Loan EUR 342,000.00 over 360 months at 3.50% APR; repayment EUR 1,535.73/month; LTV 89.26%; DTI 24.91%; disposable surplus EUR 5,380.93/month.",
       "warnings": ["MOCK OUTPUT: not a real valuation or lending decision."]
     },
@@ -141,6 +227,92 @@
           "Borrowing cap and LTV limits are placeholders, not regulatory rules."
         ]
       },
+      "rationale": ["LTV above conditional threshold"],
+      "marketContext": {
+        "centralBankRateSummary": "ECB deposit facility rate used as the policy-rate baseline (mock).",
+        "mortgageBenchmarkSummary": "Irish new-mortgage interest rates used as the benchmark (mock).",
+        "sources": [
+          {
+            "title": "European Central Bank",
+            "url": "https://www.ecb.europa.eu"
+          },
+          {
+            "title": "Central Bank of Ireland",
+            "url": "https://www.centralbank.ie"
+          }
+        ],
+        "warnings": []
+      },
+      "committeeTrace": [
+        "ValuationAgent",
+        "AffordabilityAgent",
+        "MarketSearchAgent",
+        "StrategistAgent"
+      ],
+      "llmTelemetry": {
+        "valuation_reviewer": {
+          "provider": "ollama_local",
+          "model": "qwen2.5:7b",
+          "fallbackUsed": false,
+          "errorCount": 0
+        },
+        "credit_committee": {
+          "provider": "cloud_primary",
+          "model": "gpt-4o-mini",
+          "fallbackUsed": false,
+          "errorCount": 0
+        },
+        "memo_writer": {
+          "provider": "cloud_secondary",
+          "model": "claude-3-5-haiku-latest",
+          "fallbackUsed": false,
+          "errorCount": 0
+        }
+      },
+      "committee": [
+        {
+          "agent": "ValuationAgent",
+          "verdict": "FLAG",
+          "summary": "Property valued at EUR 324,950; LTV 82.5%.",
+          "findings": [
+            "Estimated value EUR 324,950 (mock-0.2)",
+            "Asking price EUR 335,000 is 3.1% above the estimate",
+            "LTV 82.5% on the lower of asking price and estimate",
+            "Above the 80.0% conditional LTV threshold"
+          ]
+        },
+        {
+          "agent": "AffordabilityAgent",
+          "verdict": "PASS",
+          "summary": "Repayment EUR 1,166 a month; DTI 15.2%.",
+          "findings": [
+            "Repayment EUR 1,166 a month at 3.25%",
+            "Debt-to-income 15.2%",
+            "Loan-to-income 2.91x (within the 4.5x cap)",
+            "Disposable surplus EUR 6,500 a month",
+            "+200 bps stress test: surplus EUR 6,187 a month"
+          ]
+        },
+        {
+          "agent": "MarketSearchAgent",
+          "verdict": "PASS",
+          "summary": "Market context gathered; no change to the assessment.",
+          "findings": [
+            "ECB policy rate used as the baseline",
+            "Irish mortgage rate benchmark used for comparison",
+            "Context only: no policy test applied"
+          ]
+        },
+        {
+          "agent": "StrategistAgent",
+          "verdict": "FLAG",
+          "summary": "Recommends CONDITIONALLY_APPROVE.",
+          "findings": [
+            "Weighed: LTV above conditional threshold",
+            "Recommendation: CONDITIONALLY_APPROVE"
+          ]
+        }
+      ],
       "creditMemo": "MOCK credit memo. Qualitative assessment for human underwriter review. Recommendation: CONDITIONALLY_APPROVE (LTV above conditional threshold). Loan EUR 268,000.00 over 360 months at 3.25% APR; repayment EUR 1,166.35/month; LTV 82.47%; DTI 15.21%; disposable surplus EUR 6,500.31/month.",
       "warnings": ["MOCK OUTPUT: not a real valuation or lending decision."]
     },
@@ -256,6 +428,92 @@
           "Borrowing cap and LTV limits are placeholders, not regulatory rules."
         ]
       },
+      "rationale": ["affordability, LTV, and stress thresholds within policy bounds"],
+      "marketContext": {
+        "centralBankRateSummary": "ECB deposit facility rate used as the policy-rate baseline (mock).",
+        "mortgageBenchmarkSummary": "Irish new-mortgage interest rates used as the benchmark (mock).",
+        "sources": [
+          {
+            "title": "European Central Bank",
+            "url": "https://www.ecb.europa.eu"
+          },
+          {
+            "title": "Central Bank of Ireland",
+            "url": "https://www.centralbank.ie"
+          }
+        ],
+        "warnings": []
+      },
+      "committeeTrace": [
+        "ValuationAgent",
+        "AffordabilityAgent",
+        "MarketSearchAgent",
+        "StrategistAgent"
+      ],
+      "llmTelemetry": {
+        "valuation_reviewer": {
+          "provider": "ollama_local",
+          "model": "qwen2.5:7b",
+          "fallbackUsed": false,
+          "errorCount": 0
+        },
+        "credit_committee": {
+          "provider": "cloud_primary",
+          "model": "gpt-4o-mini",
+          "fallbackUsed": false,
+          "errorCount": 0
+        },
+        "memo_writer": {
+          "provider": "cloud_secondary",
+          "model": "claude-3-5-haiku-latest",
+          "fallbackUsed": false,
+          "errorCount": 0
+        }
+      },
+      "committee": [
+        {
+          "agent": "ValuationAgent",
+          "verdict": "PASS",
+          "summary": "Property valued at EUR 295,850; LTV 72.7%.",
+          "findings": [
+            "Estimated value EUR 295,850 (mock-0.2)",
+            "Asking price EUR 305,000 is 3.1% above the estimate",
+            "LTV 72.7% on the lower of asking price and estimate",
+            "Within the 80.0% LTV threshold"
+          ]
+        },
+        {
+          "agent": "AffordabilityAgent",
+          "verdict": "PASS",
+          "summary": "Repayment EUR 1,076 a month; DTI 19.9%.",
+          "findings": [
+            "Repayment EUR 1,076 a month at 3.50%",
+            "Debt-to-income 19.9%",
+            "Loan-to-income 2.91x (within the 4.5x cap)",
+            "Disposable surplus EUR 4,940 a month",
+            "+200 bps stress test: surplus EUR 4,696 a month"
+          ]
+        },
+        {
+          "agent": "MarketSearchAgent",
+          "verdict": "PASS",
+          "summary": "Market context gathered; no change to the assessment.",
+          "findings": [
+            "ECB policy rate used as the baseline",
+            "Irish mortgage rate benchmark used for comparison",
+            "Context only: no policy test applied"
+          ]
+        },
+        {
+          "agent": "StrategistAgent",
+          "verdict": "PASS",
+          "summary": "Recommends APPROVE.",
+          "findings": [
+            "Weighed: affordability, LTV, and stress thresholds within policy bounds",
+            "Recommendation: APPROVE"
+          ]
+        }
+      ],
       "creditMemo": "MOCK credit memo. Qualitative assessment for human underwriter review. Recommendation: APPROVE (all placeholder checks passed). Loan EUR 215,000.00 over 300 months at 3.50% APR; repayment EUR 1,076.34/month; LTV 72.67%; DTI 19.88%; disposable surplus EUR 4,940.32/month.",
       "warnings": ["MOCK OUTPUT: not a real valuation or lending decision."]
     },
@@ -345,6 +603,93 @@
           "Borrowing cap and LTV limits are placeholders, not regulatory rules."
         ]
       },
+      "rationale": ["loan-to-income 5.04x exceeds cap", "LTV exceeds maximum policy threshold"],
+      "marketContext": {
+        "centralBankRateSummary": "ECB deposit facility rate used as the policy-rate baseline (mock).",
+        "mortgageBenchmarkSummary": "Irish new-mortgage interest rates used as the benchmark (mock).",
+        "sources": [
+          {
+            "title": "European Central Bank",
+            "url": "https://www.ecb.europa.eu"
+          },
+          {
+            "title": "Central Bank of Ireland",
+            "url": "https://www.centralbank.ie"
+          }
+        ],
+        "warnings": []
+      },
+      "committeeTrace": [
+        "ValuationAgent",
+        "AffordabilityAgent",
+        "MarketSearchAgent",
+        "StrategistAgent"
+      ],
+      "llmTelemetry": {
+        "valuation_reviewer": {
+          "provider": "ollama_local",
+          "model": "qwen2.5:7b",
+          "fallbackUsed": false,
+          "errorCount": 0
+        },
+        "credit_committee": {
+          "provider": "cloud_secondary",
+          "model": "claude-3-5-haiku-latest",
+          "fallbackUsed": true,
+          "errorCount": 1
+        },
+        "memo_writer": {
+          "provider": "cloud_secondary",
+          "model": "claude-3-5-haiku-latest",
+          "fallbackUsed": false,
+          "errorCount": 0
+        }
+      },
+      "committee": [
+        {
+          "agent": "ValuationAgent",
+          "verdict": "FAIL",
+          "summary": "Property valued at EUR 407,400; LTV 97.7%.",
+          "findings": [
+            "Estimated value EUR 407,400 (mock-0.2)",
+            "Asking price EUR 420,000 is 3.1% above the estimate",
+            "LTV 97.7% on the lower of asking price and estimate",
+            "Above the 90.0% maximum LTV"
+          ]
+        },
+        {
+          "agent": "AffordabilityAgent",
+          "verdict": "FAIL",
+          "summary": "Repayment EUR 1,787 a month; DTI 36.3%.",
+          "findings": [
+            "Repayment EUR 1,787 a month at 3.50%",
+            "Debt-to-income 36.3%",
+            "Loan-to-income 5.04x (exceeds the 4.5x cap)",
+            "Disposable surplus EUR 346 a month",
+            "+200 bps stress test: surplus -EUR 126 a month"
+          ]
+        },
+        {
+          "agent": "MarketSearchAgent",
+          "verdict": "PASS",
+          "summary": "Market context gathered; no change to the assessment.",
+          "findings": [
+            "ECB policy rate used as the baseline",
+            "Irish mortgage rate benchmark used for comparison",
+            "Context only: no policy test applied"
+          ]
+        },
+        {
+          "agent": "StrategistAgent",
+          "verdict": "FAIL",
+          "summary": "Recommends DECLINE.",
+          "findings": [
+            "Weighed: loan-to-income 5.04x exceeds cap",
+            "Weighed: LTV exceeds maximum policy threshold",
+            "Recommendation: DECLINE"
+          ]
+        }
+      ],
       "creditMemo": "MOCK credit memo. Qualitative assessment for human underwriter review. Recommendation: DECLINE (loan-to-income 5.04x above placeholder cap; LTV above placeholder maximum). Loan EUR 398,000.00 over 360 months at 3.50% APR; repayment EUR 1,787.20/month; LTV 97.69%; DTI 36.26%; disposable surplus EUR 346.13/month.",
       "warnings": ["MOCK OUTPUT: not a real valuation or lending decision."]
     },
@@ -419,6 +764,92 @@
           "Borrowing cap and LTV limits are placeholders, not regulatory rules."
         ]
       },
+      "rationale": ["affordability, LTV, and stress thresholds within policy bounds"],
+      "marketContext": {
+        "centralBankRateSummary": "ECB deposit facility rate used as the policy-rate baseline (mock).",
+        "mortgageBenchmarkSummary": "Irish new-mortgage interest rates used as the benchmark (mock).",
+        "sources": [
+          {
+            "title": "European Central Bank",
+            "url": "https://www.ecb.europa.eu"
+          },
+          {
+            "title": "Central Bank of Ireland",
+            "url": "https://www.centralbank.ie"
+          }
+        ],
+        "warnings": []
+      },
+      "committeeTrace": [
+        "ValuationAgent",
+        "AffordabilityAgent",
+        "MarketSearchAgent",
+        "StrategistAgent"
+      ],
+      "llmTelemetry": {
+        "valuation_reviewer": {
+          "provider": "ollama_local",
+          "model": "qwen2.5:7b",
+          "fallbackUsed": false,
+          "errorCount": 0
+        },
+        "credit_committee": {
+          "provider": "cloud_primary",
+          "model": "gpt-4o-mini",
+          "fallbackUsed": false,
+          "errorCount": 0
+        },
+        "memo_writer": {
+          "provider": "cloud_secondary",
+          "model": "claude-3-5-haiku-latest",
+          "fallbackUsed": false,
+          "errorCount": 0
+        }
+      },
+      "committee": [
+        {
+          "agent": "ValuationAgent",
+          "verdict": "PASS",
+          "summary": "Property valued at EUR 240,560; LTV 77.3%.",
+          "findings": [
+            "Estimated value EUR 240,560 (mock-0.2)",
+            "Asking price EUR 248,000 is 3.1% above the estimate",
+            "LTV 77.3% on the lower of asking price and estimate",
+            "Within the 80.0% LTV threshold"
+          ]
+        },
+        {
+          "agent": "AffordabilityAgent",
+          "verdict": "PASS",
+          "summary": "Repayment EUR 906 a month; DTI 15.3%.",
+          "findings": [
+            "Repayment EUR 906 a month at 3.25%",
+            "Debt-to-income 15.3%",
+            "Loan-to-income 2.62x (within the 4.5x cap)",
+            "Disposable surplus EUR 5,010 a month",
+            "+200 bps stress test: surplus EUR 4,802 a month"
+          ]
+        },
+        {
+          "agent": "MarketSearchAgent",
+          "verdict": "PASS",
+          "summary": "Market context gathered; no change to the assessment.",
+          "findings": [
+            "ECB policy rate used as the baseline",
+            "Irish mortgage rate benchmark used for comparison",
+            "Context only: no policy test applied"
+          ]
+        },
+        {
+          "agent": "StrategistAgent",
+          "verdict": "PASS",
+          "summary": "Recommends APPROVE.",
+          "findings": [
+            "Weighed: affordability, LTV, and stress thresholds within policy bounds",
+            "Recommendation: APPROVE"
+          ]
+        }
+      ],
       "creditMemo": "MOCK credit memo. Qualitative assessment for human underwriter review. Recommendation: APPROVE (all placeholder checks passed). Loan EUR 186,000.00 over 300 months at 3.25% APR; repayment EUR 906.41/month; LTV 77.32%; DTI 15.31%; disposable surplus EUR 5,010.25/month.",
       "warnings": ["MOCK OUTPUT: not a real valuation or lending decision."]
     },
@@ -534,6 +965,93 @@
           "Borrowing cap and LTV limits are placeholders, not regulatory rules."
         ]
       },
+      "rationale": ["loan-to-income 5.17x exceeds cap", "LTV exceeds maximum policy threshold"],
+      "marketContext": {
+        "centralBankRateSummary": "ECB deposit facility rate used as the policy-rate baseline (mock).",
+        "mortgageBenchmarkSummary": "Irish new-mortgage interest rates used as the benchmark (mock).",
+        "sources": [
+          {
+            "title": "European Central Bank",
+            "url": "https://www.ecb.europa.eu"
+          },
+          {
+            "title": "Central Bank of Ireland",
+            "url": "https://www.centralbank.ie"
+          }
+        ],
+        "warnings": []
+      },
+      "committeeTrace": [
+        "ValuationAgent",
+        "AffordabilityAgent",
+        "MarketSearchAgent",
+        "StrategistAgent"
+      ],
+      "llmTelemetry": {
+        "valuation_reviewer": {
+          "provider": "ollama_local",
+          "model": "qwen2.5:7b",
+          "fallbackUsed": false,
+          "errorCount": 0
+        },
+        "credit_committee": {
+          "provider": "cloud_primary",
+          "model": "gpt-4o-mini",
+          "fallbackUsed": false,
+          "errorCount": 0
+        },
+        "memo_writer": {
+          "provider": "cloud_secondary",
+          "model": "claude-3-5-haiku-latest",
+          "fallbackUsed": false,
+          "errorCount": 0
+        }
+      },
+      "committee": [
+        {
+          "agent": "ValuationAgent",
+          "verdict": "FAIL",
+          "summary": "Property valued at EUR 334,650; LTV 92.6%.",
+          "findings": [
+            "Estimated value EUR 334,650 (mock-0.2)",
+            "Asking price EUR 345,000 is 3.1% above the estimate",
+            "LTV 92.6% on the lower of asking price and estimate",
+            "Above the 90.0% maximum LTV"
+          ]
+        },
+        {
+          "agent": "AffordabilityAgent",
+          "verdict": "FAIL",
+          "summary": "Repayment EUR 1,392 a month; DTI 34.8%.",
+          "findings": [
+            "Repayment EUR 1,392 a month at 3.50%",
+            "Debt-to-income 34.8%",
+            "Loan-to-income 5.17x (exceeds the 4.5x cap)",
+            "Disposable surplus EUR 3,258 a month",
+            "+200 bps stress test: surplus EUR 2,890 a month"
+          ]
+        },
+        {
+          "agent": "MarketSearchAgent",
+          "verdict": "PASS",
+          "summary": "Market context gathered; no change to the assessment.",
+          "findings": [
+            "ECB policy rate used as the baseline",
+            "Irish mortgage rate benchmark used for comparison",
+            "Context only: no policy test applied"
+          ]
+        },
+        {
+          "agent": "StrategistAgent",
+          "verdict": "FAIL",
+          "summary": "Recommends DECLINE.",
+          "findings": [
+            "Weighed: loan-to-income 5.17x exceeds cap",
+            "Weighed: LTV exceeds maximum policy threshold",
+            "Recommendation: DECLINE"
+          ]
+        }
+      ],
       "creditMemo": "MOCK credit memo. Qualitative assessment for human underwriter review. Recommendation: DECLINE (loan-to-income 5.17x above placeholder cap; LTV above placeholder maximum). Loan EUR 310,000.00 over 360 months at 3.50% APR; repayment EUR 1,392.04/month; LTV 92.63%; DTI 34.84%; disposable surplus EUR 3,257.96/month.",
       "warnings": ["MOCK OUTPUT: not a real valuation or lending decision."]
     },

@@ -1,11 +1,12 @@
 /* WEB-24: subscribeApplications in live mode, with Firestore replaced by a fake.
    onSnapshot is captured so each test can push snapshots, as Firestore would when a
    document changes. Separate file because the config and Firestore mocks apply to the
-   whole file (applicationService.test.js runs in mock mode). */
+   whole file (applicationService.test.js runs in mock mode). 
+   WEB-31: getApplicationEvents queries audit_logs by applicationId. */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { onSnapshot, query, where } from 'firebase/firestore'
-import { subscribeApplications } from './applicationService'
+import { collection, getDocs, onSnapshot, query, where } from 'firebase/firestore'
+import { getApplicationEvents, subscribeApplications } from './applicationService'
 
 vi.mock('./config', () => ({ USE_MOCKS: false }))
 vi.mock('./firebase', () => ({ db: {} }))
@@ -13,12 +14,30 @@ vi.mock('firebase/firestore', () => ({
   collection: vi.fn((db, name) => ({ name })),
   doc: vi.fn(),
   getDoc: vi.fn(),
-  getDocs: vi.fn(async () => ({
-    docs: [
-      { id: 'u-borrower', data: () => ({ displayName: 'Aoife Murphy' }) },
-      { id: 'u-broker', data: () => ({ displayName: "Ciarán O'Neill" }) },
-    ],
-  })),
+  getDocs: vi.fn(async (ref) =>
+    // a query on audit_logs (WEB-31), otherwise the users collection
+    ref.ref?.name === 'audit_logs'
+      ? {
+          docs: [
+            {
+              id: 'approval-AL-T-0001',
+              data: () => ({
+                applicationId: 'AL-T-0001',
+                eventType: 'UNDERWRITER_APPROVED',
+                actorUid: 'u-underwriter',
+                createdAt: { toDate: () => new Date('2026-11-14T10:00:00Z') },
+              }),
+            },
+          ],
+        }
+      : {
+          docs: [
+            { id: 'u-borrower', data: () => ({ displayName: 'Aoife Murphy' }) },
+            { id: 'u-broker', data: () => ({ displayName: "Ciarán O'Neill" }) },
+            { id: 'u-underwriter', data: () => ({ displayName: 'Orla Hennessy' }) },
+          ],
+        },
+  ),
   onSnapshot: vi.fn(),
   query: vi.fn((ref, filter) => ({ ref, filter })),
   where: vi.fn((field, op, value) => ({ field, op, value })),
@@ -119,5 +138,38 @@ describe('subscribeApplications in live mode (WEB-24)', () => {
 
     expect(stopListening).toHaveBeenCalledTimes(1)
     expect(onRows).not.toHaveBeenCalled()
+  })
+})
+
+describe('getApplicationEvents in live mode (WEB-31)', () => {
+  const file = {
+    id: 'AL-T-0001',
+    status: 'UNDERWRITER_APPROVED',
+    submittedAt: '2026-11-13T10:00:00Z',
+    aiAssessedAt: null,
+  }
+
+  it('queries audit_logs for this application only', async () => {
+    await getApplicationEvents(orla, file)
+
+    expect(collection).toHaveBeenCalledWith({}, 'audit_logs')
+    expect(where).toHaveBeenCalledWith('applicationId', '==', 'AL-T-0001')
+    expect(getDocs).toHaveBeenCalledWith({
+      ref: { name: 'audit_logs' },
+      filter: { field: 'applicationId', op: '==', value: 'AL-T-0001' },
+    })
+  })
+
+  it('returns the timeline with the underwriter\u2019s name for an underwriter', async () => {
+    const events = await getApplicationEvents(orla, file)
+    expect(events.map((e) => [e.label, e.at, e.actor])).toEqual([
+      ['Application submitted', '2026-11-13T10:00:00Z', null],
+      ['Approved by underwriter', '2026-11-14T10:00:00.000Z', 'Orla Hennessy'],
+    ])
+  })
+
+  it('shows "Underwriter" to a broker, who cannot read profiles (Q3)', async () => {
+    const events = await getApplicationEvents(ciaran, file)
+    expect(events.at(-1).actor).toBe('Underwriter')
   })
 })

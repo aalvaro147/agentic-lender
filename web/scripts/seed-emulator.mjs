@@ -4,7 +4,8 @@
 
    - Auth: one account per mock user (same email and password as mock mode), with the
      role as a custom claim, because Core's firestore.rules read request.auth.token.role
-   - Firestore: users/{uid} (without the password) and applications/{applicationId}
+   - Firestore: users/{uid} (without the password), applications/{applicationId} and
+     audit_logs/{logId} (WEB-31)
    Every run clears both emulators first, so it can be repeated safely.
    Writes use the emulator-only "Bearer owner" token, which bypasses the Security
    Rules (like the Admin SDK); the app itself is still checked by Core's rules. */
@@ -20,6 +21,7 @@ const OWNER = { Authorization: 'Bearer owner', 'Content-Type': 'application/json
 const readJson = async (path) => JSON.parse(await readFile(new URL(path, import.meta.url)))
 const users = await readJson('../src/mocks/users.json')
 const applications = await readJson('../src/mocks/applications.json')
+const auditLogs = await readJson('../src/mocks/auditLogs.json')
 
 async function call(method, url, body) {
   const response = await fetch(url, {
@@ -75,8 +77,14 @@ try {
     await saveDocument(`applications/${application.applicationId}`, application)
   }
 
+  // 4. Audit logs (WEB-31), keyed by the same document IDs AL-Core uses
+  for (const [logId, log] of Object.entries(auditLogs)) {
+    await saveDocument(`audit_logs/${logId}`, log)
+  }
+
   console.log(
-    `Seeded ${users.length} users and ${applications.length} applications into ${PROJECT}.`,
+    `Seeded ${users.length} users, ${applications.length} applications and ` +
+      `${Object.keys(auditLogs).length} audit logs into ${PROJECT}.`,
   )
 } catch (error) {
   console.error(error.message)

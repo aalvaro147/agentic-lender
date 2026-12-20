@@ -24,6 +24,17 @@ const shortDate = new Intl.DateTimeFormat('en-IE', {
   timeZone: 'UTC',
 })
 
+// WEB-31: date and time of an event, in Irish time (Europe/Dublin, 24-hour clock)
+const dateTime = new Intl.DateTimeFormat('en-IE', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'Europe/Dublin',
+})
+
 /* ----------------------- MONEY ----------------------- */
 
 // Cents from AL-Core: 34200000 → €342,000 (rounded to the nearest euro)
@@ -75,4 +86,11 @@ export const formatDate = (isoDate) => {
   if (!isoDate) return EMPTY
   const date = new Date(isoDate)
   return Number.isNaN(date.getTime()) ? EMPTY : shortDate.format(date)
+}
+
+// WEB-31: "2026-10-11T10:15:00Z" -> 11 Oct 2026, 11:15 (Irish summer time, UTC+1)
+export const formatDateTime = (isoDate) => {
+  if (!isoDate) return EMPTY
+  const date = new Date(isoDate)
+  return Number.isNaN(date.getTime()) ? EMPTY : dateTime.format(date)
 }

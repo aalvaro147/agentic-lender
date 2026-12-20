@@ -6,6 +6,7 @@ import {
   formatBps,
   formatCents,
   formatDate,
+  formatDateTime,
   formatMultiple,
   formatPercent,
   formatArea,
@@ -81,5 +82,17 @@ describe('missing values', () => {
     }
     expect(formatDate(null)).toBe(EMPTY)
     expect(formatDate('not a date')).toBe(EMPTY)
+  })
+})
+
+describe('formatDateTime (WEB-31)', () => {
+  it('shows the date and time in Irish time, summer (UTC+1) and winter (UTC)', () => {
+    expect(formatDateTime('2026-10-11T10:15:00Z')).toBe('11 Oct 2026, 11:15')
+    expect(formatDateTime('2026-11-27T15:00:00Z')).toBe('27 Nov 2026, 15:00')
+  })
+
+  it('shows "\u2014" when the value is missing or not a date', () => {
+    expect(formatDateTime(null)).toBe(EMPTY)
+    expect(formatDateTime('not a date')).toBe(EMPTY)
   })
 })

@@ -1,266 +1,172 @@
-# AI Engine — Agentic Lender
+# Agentic Lender (AL): Decentralized & AI-Assisted Loan Underwriting Platform
 
-Valuation, market context, and multi-agent underwriting assessment service for the Agentic Lender platform. Built with FastAPI, a trained AVM (`avm-v1.0.0`), a resilient market search tool, a four-agent LangGraph deliberation workflow, and a Firestore adapter aligned with the AL-Core `APPLIED` $\rightarrow$ `AI_DELIBERATED` contract.
-
-All commands below are PowerShell, run from `ai-engine`, and use `py` as the interpreter.
+**Agentic Lender (AL)** is an intelligent, end-to-end mortgage and loan underwriting platform designed to streamline origination, automate property appraisal, provide AI-assisted deliberation, and ensure tamper-proof notarization on a distributed ledger.
 
 ---
 
-## 1. What is working
+## 📌 Project Overview & Modules
 
-| Area | State | Evidence |
-|---|---|---|
-| Test suite | Passing (119 tests) | `py -m pytest -v` |
-| AVM artefact `models/avm-v1.0.0` | Loads | `avmLoaded: true`, `modelVersion: "avm-v1.0.0"`, `errorBandBps: 1730` |
-| `GET /health` | Working | Returns model state, error band, and active valuation source |
-| `POST /v1/assess-application` | Working | Returns AVM valuation, Python affordability math, market context, and committee memo |
-| Market search tool (`E4-01`) | Working | `market_search.py` retrieves central bank/mortgage trends with sources and timeout/fallback warnings |
-| LangGraph committee (`E5-01`–`E5-03`) | Working | `committee_graph.py` runs 4-agent deliberation (`APPROVE` / `CONDITIONALLY_APPROVE` / `DECLINE`) + human-review memo |
-| Cleaning pipeline (`E2-01`) | Working | `scripts/al_ai_profile_housing.py` + `configs/al_ai_cleaning_strict.json` (7,624 cleaned rows) |
-| Training CLI (`E2-02`–`E2-03`) | Working | `py -m al_ai_engine.training.train` with train-only preprocessing & `log1p` target transform |
-| Firestore adapter & sync | Working | Polls `status == "APPLIED"`, normalizes Core schema aliases, writes `aiAssessment`, advances to `AI_DELIBERATED` |
-| `web/` & `al-core-ledger/` | Separate | Sibling modules owned by teammates; untouched by AI Engine |
+The platform is structured into four core subsystems that cover the complete lifecycle of a loan:
 
-### Model card — `avm-v1.0.0`
+1. **💻 Web Portal (`AL-Web`)**
 
-| Field | Value |
-|---|---|
-| Algorithm | `hist_gradient_boosting` (selected via 5-fold CV against `baseline_median` and `ridge`) |
-| Target transform | `log1p` (`expm1` inverse) |
-| Numeric features | `floor_area_sqm`, `bedrooms` |
-| Categorical features | `county`, `property_type`, `ber_rating` |
-| Dataset | `data/processed/daft_clean.csv` (7,624 rows after strict cleaning) |
-| Error band | `1730` bps (17.30% median absolute percentage error on held-out test set) |
-| Seed | `42` |
+   * **Role:** Broker & Underwriter Operations.
+   * **Tech Stack:** React, Vite.
+   * **Functionality:** Centralized portal for mortgage brokers to manage their application pipeline and for bank underwriters to review loan details, evaluate AI deliberation logs, and sign off on credit decisions.
 
-The target is the Daft.ie asking price in EUR. It is not a professional valuation and the API labels it as such.
+2. **🧠 AI Engine (`AL-AI Engine`)**
 
----
+   * **Role:** Automated Valuation & Deliberation Committee.
+   * **Tech Stack:** Python, FastAPI, Supervised Machine Learning (`scikit-learn` / `joblib`) & Multi-Agent Systems.
+   * **Functionality:**
+     * **Supervised ML Model (`avm-0.2`):** Automated Valuation Model (AVM) for objective property appraisal.
+     * **Multi-Agent Deliberation Committee:** Orchestrates specialized agents (Affordability Agent, Valuation Agent, Market Search Agent with live data, and Underwriting Strategist Agent) to assess borrower affordability, stress-test risk profiles, and generate comprehensive credit memos.
 
-## 2. Repository layout
+3. **⛓️ Core Infrastructure & Ledger (`AL-Core` / `al-core-ledger`)**
 
-```text
-ai-engine/
-├── configs/
-│   ├── al_ai_cleaning.json          # default config (all filters off for profiling)
-│   ├── al_ai_cleaning_strict.json   # strict cleaning rules used for avm-v1.0.0
-│   └── al_ai_cleaning_README.md
-├── data/
-│   ├── raw/                         # raw extracts (git-ignored)
-│   └── processed/                   # daft_clean.csv + daft_clean_report.json
-├── docs/
-│   ├── api_contract.md
-│   ├── committee_graph.md
-│   ├── dataset-daft.md
-│   └── market_search.md
-├── fixtures/
-│   ├── requests/
-│   └── responses/
-├── models/
-│   └── avm-v1.0.0/
-│       ├── metadata.json
-│       └── model.joblib
-├── scripts/
-│   └── al_ai_profile_housing.py
-├── src/
-│   └── al_ai_engine/
-│       ├── __init__.py
-│       ├── avm.py                   # AvmModel, predict, error band
-│       ├── avm_loader.py            # version-checked cached loader
-│       ├── committee_graph.py       # LangGraph 4-agent deliberation + credit memo
-│       ├── config.py                # settings and env parsing
-│       ├── firestore_adapter.py     # APPLIED -> AI_DELIBERATED transactional store
-│       ├── main.py                  # FastAPI app entrypoint
-│       ├── market_search.py         # central bank & mortgage benchmark search + fallback
-│       ├── mock_service.py          # deterministic financial math & fallback rules
-│       ├── routes.py                # HTTP endpoints (/health, /v1/assess-application)
-│       ├── schemas.py               # Pydantic input/output contracts + Core alias normalization
-│       ├── service.py               # FastAPI lifespan & AVM startup wiring
-│       └── training/
-│           ├── __init__.py
-│           └── train.py             # train-only preprocessing, CV selection & artifact export
-├── tests/
-├── .env.example
-├── .gitignore
-├── check_avm.py
-├── pyproject.toml
-└── README.md
-
-
-
-# AL AI Engine — Team Setup & Quickstart Guide
-
-This guide explains how to set up, run, and test the **AL AI Engine** on a local machine. All commands assume you are inside the `ai-engine` directory of the repository.
+   * **Role:** Centralized Data Layer, RBAC & Blockchain Settlement.
+   * **Tech Stack:** Firebase Auth, Cloud Firestore, FastAPI / Firebase Admin / Web3.py, Hardhat, Solidity.
+   * **Functionality:**
+     * **Authentication & RBAC:** Firebase Authentication with custom claims (`borrower`, `broker`, `underwriter`).
+     * **Database Layer:** Cloud Firestore maintaining stateful application records, user profiles, and audit trails.
+     * **Integration API:** A Firebase-authenticated FastAPI service that hashes underwriter approvals, records audit proofs and coordinates loan-token minting.
+     * **EVM Blockchain Ledger:** Ethereum-compatible smart contracts (`AuditRegistry.sol` for immutable audit logging and `LoanToken.sol` ERC-721 NFT for loan tokenization with green incentives).
 
 ---
 
-## 1. Prerequisites
+## 🏗️ System Architecture & Workflow
 
-- **Python 3.11 or newer**
-- **Git**
+Below is the technical overview and flowchart detailing module interactions, data flows, and subsystem boundaries:
 
-Verify your Python installation:
-- **Windows (PowerShell):** `py --version`
-- **macOS / Linux:** `python3 --version`
+```mermaid
+graph TD
+    classDef mobile fill:#0f172a,stroke:#38bdf8,stroke-width:2px,color:#f8fafc
+    classDef web fill:#0f172a,stroke:#38bdf8,stroke-width:2px,color:#f8fafc
+    classDef auth fill:#0f172a,stroke:#34d399,stroke-width:2px,color:#f8fafc
+    classDef ai fill:#0f172a,stroke:#a855f7,stroke-width:2px,color:#f8fafc
+    classDef glue fill:#0f172a,stroke:#f59e0b,stroke-width:2px,color:#f8fafc
+    classDef ledger fill:#0f172a,stroke:#6366f1,stroke-width:2px,color:#f8fafc
+
+
+    %% 1. MOBILE APP MODULE
+    subgraph MODULE_MOBILE ["1. MOBILE APP (AL-Mobile)"]
+        MobileApp["Android / Kotlin App<br/>• Retail Borrower Application Interface<br/>• Financial Inputs & Property Specs<br/>• BER Rating Selection (A1-A3)"]:::mobile
+    end
+
+    %% 2. WEB PORTAL MODULE
+    subgraph MODULE_WEB ["2. WEB PORTAL (AL-Web)"]
+        WebPortal["React Web Portal<br/>• Broker Application Queue<br/>• Underwriter Review UI<br/>• Decision Sign-off Console"]:::web
+    end
+
+    %% 3. CORE INFRASTRUCTURE (AL-Core)
+    subgraph MODULE_CORE ["3. CORE INFRASTRUCTURE & LEDGER (AL-Core)"]
+        
+        subgraph AUTH ["Authentication & Data Layer"]
+            FirebaseAuth["Firebase Auth<br/>(Custom Claims: Borrower, Broker, Underwriter)"]:::auth
+            Firestore[("Cloud Firestore Database<br/>• /users (User Profiles & Roles)<br/>• /applications (State, Financials, Specs)<br/>• /audit_logs (Deliberation Logs & Sign-offs)")]:::auth
+        end
+
+        subgraph GLUE ["Integration API"]
+            Listener["FastAPI Core Ledger API<br/>• Firebase ID-token / role validation<br/>• Canonical SHA-256 audit hashing<br/>• EVM transaction dispatch"]:::glue
+        end
+
+        subgraph LEDGER ["EVM Blockchain Ledger (al-core-ledger)"]
+            AuditContract["AuditRegistry.sol<br/>• Stores SHA-256 Audit Hashes on-chain"]:::ledger
+            LoanContract["LoanToken.sol (ERC-721 NFT)<br/>• Mints Loan Note<br/>• Applies Green Incentive (BER A1-A3)"]:::ledger
+        end
+
+    end
+
+    %% 4. AI ENGINE MODULE
+    subgraph MODULE_AI ["4. AI ENGINE (AL-AI Engine)"]
+        ML["Supervised ML Model<br/>(Property Valuation)"]:::ai
+        Agents["Multi-Agent Deliberation Committee<br/>• Affordability Agent<br/>• Valuation Agent<br/>• Market Search Agent (Live Data)<br/>• Underwriting Strategist Agent"]:::ai
+    end
+
+    %% Conexiones entre Módulos
+    MobileApp --> FirebaseAuth
+    WebPortal --> FirebaseAuth
+    FirebaseAuth --> Firestore
+
+    Firestore -- "1. Trigger / Read Payload" --> ML
+    Firestore -- "1. Trigger / Read Payload" --> Agents
+    ML -- "2. Write Valuation" --> Firestore
+    Agents -- "2. Write Decision Logs" --> Firestore
+
+    WebPortal -- "Underwriter approval + Firebase ID token" --> Listener
+    Listener -- "Verify role / reserve approval / save receipt" --> Firestore
+    Listener -- "JSON-RPC transaction" --> AuditContract
+    Listener -- "JSON-RPC transaction" --> LoanContract
+```
+
+### 🔄 End-to-End Execution Flow
+
+1. **Application Intake:** The borrower (via `AL-Mobile`) or broker (via `AL-Web`) authenticates through Firebase Auth and submits the mortgage application to Cloud Firestore.
+2. **AI Valuation & Risk Deliberation:** Firestore events trigger the `AL-AI Engine`. The supervised ML model estimates property valuation, while the Multi-Agent Deliberation Committee stress-tests affordability and risk, storing valuation reports and decision logs back into Firestore.
+3. **Underwriter Review & Sign-Off:** Human underwriters inspect the consolidated dossier and AI deliberations via `AL-Web` to finalize and sign off on the approval state.
+4. **On-Chain Commit & Tokenization:** An authenticated underwriter submits approval through the Core Ledger API. The API hashes the canonical approval payload with SHA-256, records the proof in `AuditRegistry.sol`, and mints the note in `LoanToken.sol` (with green discounts for BER A1–A3). Confirmed transaction metadata is then saved to Firestore.
 
 ---
 
-## 2. Virtual Environment & Dependencies
+## 🧠 AI Engine (`ai-engine/`) Local Setup & Verification
 
-### Windows (PowerShell)
+The AI Engine runs as a FastAPI service on port `8001` powering automated property valuations (`avm-0.2`) and application assessments.
+
+### Prerequisites & Model Artifacts
+
+The service expects trained AVM artifacts under `ai-engine/models/avm-0.2/`:
+
+* `model.joblib`
+* `metadata.json`
+
+If these files are missing—or if Uvicorn is started from the wrong working directory—the service falls back to mock mode (`"valuationSource": "MOCK"`).
+
+### Training `avm-0.2`
+
+Run from inside `ai-engine/` with your virtual environment activated:
+
 ```powershell
-py -m venv .venv
+Set-Location ai-engine
 .\.venv\Scripts\Activate.ps1
-py -m pip install --upgrade pip
-py -m pip install -e ".[dev,training]"
-py -m pip install langgraph
+py -m al_ai_engine.training.train --data "data\processed\daft_clean.csv" --version avm-0.2 --out-dir models --force
 ```
 
-*(If PowerShell blocks script activation, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned` first.)*
+### Running Locally
 
-### macOS / Linux (Bash / Zsh)
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python3 -m pip install --upgrade pip
-python3 -m pip install -e ".[dev,training]"
-python3 -m pip install langgraph
-```
+Always start Uvicorn from inside the `ai-engine/` directory so it resolves the relative `models\avm-0.2` path:
 
----
-
-## 3. Environment Configuration
-
-Copy the example environment file and configure as needed:
-
-- **Windows (PowerShell):** `Copy-Item .env.example .env`
-- **macOS / Linux:** `cp .env.example .env`
-
-| Variable | Default | Description |
-|---|---|---|
-| `AVM_ENABLED` | `true` | Uses the trained valuation model when `true`; uses mock estimates when `false` |
-| `AVM_REQUIRED` | `false` | Fails startup if `true` and the model artifact cannot be loaded |
-| `AVM_MODEL_DIR` | `models` | Parent directory containing versioned model folders |
-| `AVM_VERSION` | `avm-v1.0.0` | Model version directory to load |
-| `MARKET_SEARCH_ENDPOINT_URL` | `""` | Optional live search JSON endpoint; uses reference sources and fallback if empty |
-| `MARKET_SEARCH_TIMEOUT_SECONDS` | `3.0` | Timeout in seconds before market search degrades safely with a warning |
-| `FIREBASE_SERVICE_ACCOUNT_PATH` | — | Path to Firebase Admin service account JSON (only needed for live Firestore sync) |
-
----
-
-## 4. Prepare Data & Train the AVM (Optional if Model Artifact Already Exists)
-
-If `models/avm-v1.0.0` is not already present locally, clean the raw housing CSV and train the model:
-
-### Windows (PowerShell)
 ```powershell
-py scripts/al_ai_profile_housing.py --config configs/al_ai_cleaning_strict.json --raw data/raw/daft_housing_data.csv --out data/processed/daft_clean.csv
-$env:PYTHONPATH="src"
-py -m al_ai_engine.training.train --data data/processed/daft_clean.csv --version avm-v1.0.0 --out-dir models --force
-```
-
-### macOS / Linux
-```bash
-python3 scripts/al_ai_profile_housing.py --config configs/al_ai_cleaning_strict.json --raw data/raw/daft_housing_data.csv --out data/processed/daft_clean.csv
-PYTHONPATH=src python3 -m al_ai_engine.training.train --data data/processed/daft_clean.csv --version avm-v1.0.0 --out-dir models --force
-```
-
----
-
-## 5. Start the API Server
-
-### Windows (PowerShell)
-```powershell
+Set-Location ai-engine
 .\.venv\Scripts\Activate.ps1
-$env:PYTHONPATH="src"
-$env:AVM_MODEL_DIR="models"
-$env:AVM_VERSION="avm-v1.0.0"
-$env:AVM_ENABLED="true"
-py -m uvicorn al_ai_engine.main:app --reload --port 8001
+py -m uvicorn al_ai_engine.service:create_app --factory --reload --host 127.0.0.1 --port 8001
 ```
 
-### macOS / Linux
-```bash
-source .venv/bin/activate
-PYTHONPATH=src AVM_MODEL_DIR=models AVM_VERSION=avm-v1.0.0 AVM_ENABLED=true python3 -m uvicorn al_ai_engine.main:app --reload --port 8001
+### Endpoints
+
+* `GET /health` — Reports service status, active `modelVersion`, `avmLoaded`, `valuationSource` (`AVM` vs `MOCK`), and `errorBandBps`.
+* `POST /v1/assess-application` — Runs valuation and affordability assessment for an application.
+
+### Verify Live AVM Mode
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8001/health | ConvertTo-Json -Depth 5
 ```
 
-Interactive API documentation is available at `http://127.0.0.1:8001/docs`.
+Expected response when `avm-0.2` is loaded:
+
+```json
+{
+  "status": "ok",
+  "version": "0.2.0",
+  "avmLoaded": true,
+  "modelVersion": "avm-0.2",
+  "errorBandBps": 2134,
+  "valuationSource": "AVM",
+  "avmError": null,
+  "avmEnabled": true
+}
+```
 
 ---
 
-## 6. Test the Endpoints
-
-Open a **second terminal** with `.venv` activated.
-
-### Health Check
-- **Windows (PowerShell):**
-  ```powershell
-  Invoke-RestMethod -Uri "http://127.0.0.1:8001/health" | ConvertTo-Json -Depth 4
-  ```
-- **macOS / Linux:**
-  ```bash
-  curl -s http://127.0.0.1:8001/health
-  ```
-
-### Sample Application Assessment (`POST /v1/assess-application`)
-- **Windows (PowerShell):**
-  ```powershell
-  $body = @{
-    applicationId = "APP-TEST-001"
-    financialSpecs = @{
-      loanAmountMinorUnits = 28000000
-      requestedTermMonths = 300
-      netMonthlyIncomeMinorUnits = 650000
-      monthlyExpensesMinorUnits = 180000
-      existingMonthlyDebtMinorUnits = 20000
-    }
-    propertySpecs = @{
-      askingPriceMinorUnits = 35000000
-      berRating = "B2"
-      county = "Dublin"
-      propertyType = "Terraced"
-      floorAreaSqM = 105.0
-      bedrooms = 3
-    }
-  } | ConvertTo-Json
-
-  Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8001/v1/assess-application" -ContentType "application/json" -Body $body | ConvertTo-Json -Depth 6
-  ```
-- **macOS / Linux:**
-  ```bash
-  curl -s -X POST http://127.0.0.1:8001/v1/assess-application \
-    -H "Content-Type: application/json" \
-    -d '{
-      "applicationId": "APP-TEST-001",
-      "financialSpecs": {
-        "loanAmountMinorUnits": 28000000,
-        "requestedTermMonths": 300,
-        "netMonthlyIncomeMinorUnits": 650000,
-        "monthlyExpensesMinorUnits": 180000,
-        "existingMonthlyDebtMinorUnits": 20000
-      },
-      "propertySpecs": {
-        "askingPriceMinorUnits": 35000000,
-        "berRating": "B2",
-        "county": "Dublin",
-        "propertyType": "Terraced",
-        "floorAreaSqM": 105.0,
-        "bedrooms": 3
-      }
-    }'
-  ```
-
----
-
-## 7. Run Automated Tests
-
-- **Windows (PowerShell):**
-  ```powershell
-  $env:PYTHONPATH="src"
-  py -m pytest -v
-  ```
-- **macOS / Linux:**
-  ```bash
-  PYTHONPATH=src python3 -m pytest -v
-  ```
+For the implementable API contract, local setup, diagrams, Firestore schemas and role rules, see [`al-core-ledger/README.md`](al-core-ledger/README.md), [`al-core-ledger/docs/architecture.md`](al-core-ledger/docs/architecture.md) and [`al-core-ledger/docs/integration-api.md`](al-core-ledger/docs/integration-api.md).
